@@ -1733,6 +1733,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val physicalKey = Triple(event.deviceId, event.keyCode, event.scanCode)
         val downOrUp = event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP
+        if (downOrUp && StarlightWheelKey.handle(event, controller, ::appendLog)) return true
         if (downOrUp && physicalKey in legacySiriPresses) {
             if (event.action == KeyEvent.ACTION_UP) {
                 legacySiriPresses.remove(physicalKey)

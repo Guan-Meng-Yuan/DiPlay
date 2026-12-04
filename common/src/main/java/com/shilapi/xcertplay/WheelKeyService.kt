@@ -196,6 +196,7 @@ class WheelKeyService : AccessibilityService() {
 
     private fun handleKey(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
+        if (StarlightWheelKey.handle(event, CarPlayBackgroundSession.snapshot()?.controller, ::note)) return true
         val down = event.action == KeyEvent.ACTION_DOWN
         val physicalKey = PhysicalWheelKey(event.deviceId, event.keyCode, event.scanCode)
         if (keys.hasConsumedPress(physicalKey)) {
