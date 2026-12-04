@@ -142,4 +142,13 @@ class CallAudioGainTest {
             sink.close()
         }
     }
+
+    @Test fun scalePcm16ByLinearCanBoostAndClamp() {
+        val pcm = pcm16(20000, -20000)
+        NavigationAudioGain.scalePcm16ByLinear(pcm, 0, pcm.size, 2f)
+        assertArrayEquals(pcm16(32767, -32768), pcm)
+        val quiet = pcm16(1000)
+        NavigationAudioGain.scalePcm16ByLinear(quiet, 0, quiet.size, NavigationAudioGain.linearUnclamped(9))
+        assertArrayEquals(pcm16(2818), quiet)
+    }
 }

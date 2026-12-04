@@ -177,9 +177,11 @@ class PhoneAudioRouteControllerTest {
         backend.accept = false
         val route = controller()
         assertTrue(route.carPlayCallsUseCarAudio())
+        assertFalse(route.isHolding())
         route.setWanted(PhoneAudioReason.CARPLAY_CALL, true)
         assertEquals(1, backend.starts)
         assertFalse(route.carPlayCallsUseCarAudio())
+        assertFalse(route.isHolding())
         route.setWanted(PhoneAudioReason.CARPLAY_CALL, false)
         route.setWanted(PhoneAudioReason.CARPLAY_CALL, true)
         assertEquals("no retry inside the back-off", 1, backend.starts)
@@ -189,6 +191,16 @@ class PhoneAudioRouteControllerTest {
         route.setWanted(PhoneAudioReason.CARPLAY_CALL, false)
         route.setWanted(PhoneAudioReason.CARPLAY_CALL, true)
         assertEquals(2, backend.starts)
+        assertTrue(route.isHolding())
+    }
+
+    @Test fun isHoldingIsOnlyTrueWhileTelecomKeepsTheCall() {
+        val route = controller()
+        assertFalse(route.isHolding())
+        route.setWanted(PhoneAudioReason.CARPLAY_CALL, true)
+        assertTrue(route.isHolding())
+        backend.active = false
+        assertFalse(route.isHolding())
     }
 
     @Test fun aCallTheSystemEndedIsPlacedAgainWhileStillNeeded() {

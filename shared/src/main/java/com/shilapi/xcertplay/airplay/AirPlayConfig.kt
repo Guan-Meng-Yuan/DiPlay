@@ -117,8 +117,27 @@ data class AirPlayConfig(
      * (#346). While they were declared, CarPlay on a 2024 Yuan Plus (iOS 18) did not follow setNightMode, and on a
      * Harman head unit (iOS 26) only the map followed it (#1159, #1021). On by default since 0.2.16; off, the
      * display entries carry no appearance fields, as in 0.2.15.
+     *
+     * Ignored when [forcedAppearanceSetting] is non-null.
      */
     val declareAutomaticAppearance: Boolean = true,
+    /**
+     * Top-level `/info` `nightMode` the iPhone reads before the event channel exists.
+     * iOS 27 betas often keep CarPlay dark until this matches the intended theme.
+     */
+    val initialNightMode: Boolean = false,
+    /**
+     * When non-null, every display declares ui/map appearance fields for the current vehicle theme
+     * instead of following [declareAutomaticAppearance].
+     *
+     * Real OEM `/info` (e.g. Audi MIB3) uses **different** values for Mode vs Setting:
+     * - `uiAppearanceMode` / `mapAppearanceMode`: `0` = light/day, `1` = dark/night
+     * - `uiAppearanceSetting` / `mapAppearanceSetting`: `2` = Automatic (follow Mode)
+     *
+     * Writing the same integer into all four keys (e.g. all `1`) made iOS 27 keep CarPlay dark
+     * while LingPlay chrome was light.
+     */
+    val appearanceNight: Boolean? = null,
 )
 
 /** The offer, SETUP and controls must all honor the user's audio-output setting. */
@@ -130,5 +149,5 @@ internal val AirPlayConfig.bufferedAudioOutputEnabled: Boolean
  * Wi-Fi the PCM-only call offer made the iPhone keep all CarPlay audio, music and prompts included, on
  * itself, and with the usual offer it opened the music stream at once (docs/BYD_NAVIGATION.md).
  */
-fun AirPlayConfig.forTransport(wireless: Boolean): AirPlayConfig =
-    if (wireless && callAtCallRate) copy(callAtCallRate = false) else this
+/** Starlight is wired-only; kept for callers that still pass a transport flag. */
+fun AirPlayConfig.forTransport(wireless: Boolean): AirPlayConfig = this

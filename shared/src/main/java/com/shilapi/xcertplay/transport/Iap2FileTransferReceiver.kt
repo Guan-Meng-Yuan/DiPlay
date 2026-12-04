@@ -33,6 +33,12 @@ class Iap2FileTransferReceiver(
     // maximumArtworkBytes. Equals a single full-size transfer, so that normal path still fits.
     private val maximumTotalBufferedBytes = maximumArtworkBytes.toLong()
 
+    /**
+     * When false, Setup is cancelled immediately so Now Playing cover art does not contend with
+     * the wired NCM/AirPlay bring-up on the same USB device.
+     */
+    @Volatile var enabled: Boolean = true
+
     init {
         require(maximumArtworkBytes > 0)
     }
@@ -58,6 +64,7 @@ class Iap2FileTransferReceiver(
 
     private fun setup(id: Int, datagram: ByteArray): Outcome {
         pending.remove(id)
+        if (!enabled) return Outcome(replies = listOf(cancel(id)))
         if (datagram.size < VERSION_2_SETUP_BYTES) return Outcome(replies = listOf(cancel(id)))
         val size = readU64(datagram, SIZE_OFFSET)
         val type = readU16(datagram, FILE_TYPE_OFFSET)

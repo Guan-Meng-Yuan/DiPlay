@@ -14,7 +14,13 @@ import com.shilapi.xcertplay.transport.Iap2WiredControlClient.StartAgain
  */
 internal object WiredStartAgain {
     /** How long the iPhone may stay silent on the opened link before the request is repeated. */
-    const val QUIET_MILLIS = 2_000L
+    const val QUIET_MILLIS = 1_000L
+
+    /**
+     * If NCM stayed NAKed this long after the first start-session, the iPhone's first AirPlay
+     * attempt window is usually over; resend as soon as the pipe opens.
+     */
+    const val LATE_LINK_MILLIS = 3_000L
 
     fun decide(
         nowNanos: Long,
@@ -22,12 +28,15 @@ internal object WiredStartAgain {
         linkOpenedAtNanos: Long?,
         sessionActive: Boolean,
         connectionAttemptSinceLinkOpened: Boolean,
-    ): StartAgain = when {
-        sessionActive || connectionAttemptSinceLinkOpened -> StartAgain.DONE
-        linkOpenedAtNanos == null -> StartAgain.WAIT
-        linkOpenedAtNanos - startSentAtNanos < 0 -> StartAgain.DONE
-        nowNanos - linkOpenedAtNanos < QUIET_MILLIS * NANOS_PER_MILLI -> StartAgain.WAIT
-        else -> StartAgain.SEND
+    ): StartAgain {
+        if (sessionActive || connectionAttemptSinceLinkOpened) return StartAgain.DONE
+        if (linkOpenedAtNanos == null) return StartAgain.WAIT
+        val linkLag = linkOpenedAtNanos - startSentAtNanos
+        if (linkLag < 0) return StartAgain.DONE
+        // Late NCM open: do not wait for quiet — the first try already timed out on the phone.
+        if (linkLag >= LATE_LINK_MILLIS * NANOS_PER_MILLI) return StartAgain.SEND
+        if (nowNanos - linkOpenedAtNanos < QUIET_MILLIS * NANOS_PER_MILLI) return StartAgain.WAIT
+        return StartAgain.SEND
     }
 
     private const val NANOS_PER_MILLI = 1_000_000L

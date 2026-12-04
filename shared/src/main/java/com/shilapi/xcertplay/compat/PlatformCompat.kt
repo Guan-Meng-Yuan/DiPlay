@@ -4,7 +4,6 @@ import android.location.LocationManager
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 
-/** Releases the channel on API 27+. Earlier releases have no close call and free it when collected. */
 fun WifiP2pManager.Channel.closeCompat() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) close()
 }

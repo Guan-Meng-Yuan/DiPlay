@@ -19,7 +19,6 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
-import com.shilapi.xcertplay.network.GeelyHeadUnit
 import com.shilapi.xcertplay.telecom.PhoneAudioRoute
 
 /**
@@ -51,7 +50,6 @@ internal class MicrophoneUplink(
     private val recorderFactory: MicrophoneRecorderFactory = PlatformMicrophoneRecorders,
     /** The pause before each new recorder that [recover] builds; its size is how many it builds per failure. */
     private val rebuildBackoffMillis: List<Long> = REBUILD_BACKOFF_MILLIS,
-    private val geelyHeadUnit: () -> Boolean = { GeelyHeadUnit.detected },
     /** Whether the car's phone audio state handles CarPlay calls; see [PhoneAudioRoute.carPlayCallsUseCarAudio]. */
     private val carPhoneState: () -> Boolean = { PhoneAudioRoute.carPlayCallsUseCarAudio() },
     /** The audio mode a call's [MicrophoneCaptureCheck] reads; null when unknown. */
@@ -114,16 +112,10 @@ internal class MicrophoneUplink(
             config.audioType == TELEPHONY -> telephonyMicrophoneSource(
                 speakerphoneCall = speakerphoneCall,
                 carPhoneState = carPhoneState(),
-                geelyHeadUnit = geelyHeadUnit(),
+                // Starlight: uplink on STREAM_VR (VOICE_RECOGNITION); far-end stays cp_phone.
+                starlight = StarlightCarAudio.isStarlight(),
             )
-            // The Geely/Lynk head unit only opens the microphone for the voice-communication
-            // source; its voice-recognition source records silence, so Siri never hears.
-            config.audioType == "speechrecognition" ->
-                if (geelyHeadUnit()) {
-                    MediaRecorder.AudioSource.VOICE_COMMUNICATION
-                } else {
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION
-                }
+            config.audioType == "speechrecognition" -> MediaRecorder.AudioSource.VOICE_RECOGNITION
             else -> MediaRecorder.AudioSource.MIC
         }
         stats.useSource(source)
@@ -147,10 +139,30 @@ internal class MicrophoneUplink(
         this.channelMask = channelMask
         this.bufferSize = maxOf(minBuffer * 2, config.frameBytes * 4)
         this.source = source
-        // Some head units throw on VOICE_RECOGNITION at build(); VOICE_COMMUNICATION works there.
+        // Starlight rejects VOICE_RECOGNITION at CarPlay's 24 kHz (-22); 16 kHz (STREAM_VR) works and
+        // is upsampled. Try that before falling back to VOICE_COMMUNICATION (phone bus).
+        if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION &&
+            StarlightCarAudio.isStarlight() &&
+            config.sampleRate > VOCODER_RATE &&
+            config.sampleRate % VOCODER_RATE == 0
+        ) {
+            captureRate = VOCODER_RATE
+        }
         val nextRecorder = createRecorder(source)
+            ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION &&
+                captureRate != VOCODER_RATE &&
+                config.sampleRate > VOCODER_RATE &&
+                config.sampleRate % VOCODER_RATE == 0
+            ) {
+                captureRate = VOCODER_RATE
+                Log.i(TAG, "microphone VOICE_RECOGNITION retry at ${VOCODER_RATE}Hz")
+                createRecorder(source)
+            } else {
+                null
+            }
             ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
                 recognitionRejected = true
+                captureRate = config.sampleRate
                 this.source = MediaRecorder.AudioSource.VOICE_COMMUNICATION
                 stats.useSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
                 createRecorder(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
@@ -616,7 +628,6 @@ internal class MicrophoneUplink(
      * records from VOICE_COMMUNICATION, and the car's phone audio state mutes MIC, so neither gets a new source.
      */
     private fun captureFallbackSource(): Int? {
-        if (geelyHeadUnit()) return null
         val micAllowed = !carPhoneState()
         return when (source) {
             MediaRecorder.AudioSource.VOICE_COMMUNICATION -> when {
@@ -639,7 +650,7 @@ internal class MicrophoneUplink(
      */
     private fun fallBackFromCommunicationSource() {
         if (config.audioType != TELEPHONY || source != MediaRecorder.AudioSource.VOICE_COMMUNICATION) return
-        if (failedCommunicationRecorders < FALLBACK_AFTER_FAILED_RECORDERS || geelyHeadUnit() || recognitionRejected) return
+        if (failedCommunicationRecorders < FALLBACK_AFTER_FAILED_RECORDERS || recognitionRejected) return
         Log.w(TAG, "microphone call source falls back to VOICE_RECOGNITION after $failedCommunicationRecorders failed recorders")
         stats.sourceFallback(
             from = source,
@@ -862,9 +873,16 @@ internal class MicrophoneUplink(
  * Han) and the plain microphone source is muted. VOICE_RECOGNITION, which is also what the stock CarPlay
  * service ends up with, gives a normal level with no clipping, and the car still suppresses the far end's
  * echo on it. Geely/Lynk head units record silence on VOICE_RECOGNITION, so they keep the old choice.
+ * Wuling Starlight always uses VOICE_RECOGNITION so the driver's uplink rides STREAM_VR while downlink
+ * stays on the cp_phone amp path.
  */
-internal fun telephonyMicrophoneSource(speakerphoneCall: Boolean, carPhoneState: Boolean, geelyHeadUnit: Boolean): Int = when {
-    carPhoneState && !geelyHeadUnit -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+internal fun telephonyMicrophoneSource(
+    speakerphoneCall: Boolean,
+    carPhoneState: Boolean,
+    geelyHeadUnit: Boolean = false,
+    starlight: Boolean = false,
+): Int = when {
+    starlight || (carPhoneState && !geelyHeadUnit) -> MediaRecorder.AudioSource.VOICE_RECOGNITION
     speakerphoneCall -> MediaRecorder.AudioSource.MIC
     else -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
 }

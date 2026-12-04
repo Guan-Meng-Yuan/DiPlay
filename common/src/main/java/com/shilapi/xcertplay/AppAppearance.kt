@@ -23,6 +23,7 @@ internal fun resolveAppNight(
     systemNight: Boolean,
     minuteOfDay: Int,
     hostNight: Boolean?,
+    headlightNight: Boolean? = null,
 ): Boolean = when (appearance) {
     AppAppearance.DARK -> true
     AppAppearance.LIGHT -> false
@@ -30,6 +31,7 @@ internal fun resolveAppNight(
         CarPlayNightMode.DAY -> false
         CarPlayNightMode.NIGHT -> true
         CarPlayNightMode.SCHEDULE -> schedule.isNight(minuteOfDay)
+        CarPlayNightMode.HEADLIGHTS -> headlightNight ?: systemNight
         CarPlayNightMode.SYSTEM, CarPlayNightMode.AMBIENT -> systemNight
     }
 }
@@ -47,6 +49,7 @@ internal fun Context.resolveAppNightNow(hostNight: Boolean? = AppAppearanceRunti
             Configuration.UI_MODE_NIGHT_YES,
         minuteOfDay = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE),
         hostNight = hostNight,
+        headlightNight = StarlightHeadlights.current(this),
     )
 }
 

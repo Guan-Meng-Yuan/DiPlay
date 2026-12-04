@@ -3,32 +3,16 @@ package com.shilapi.xcertplay
 
 import com.shilapi.xcertplay.host.R
 
-/**
- * Single source of truth for the BYD-series badge presets: the stored preference key, the localized
- * setting label and the packaged res/raw icon. The settings preview and the icon actually sent to
- * the iPhone both read this enum, so a badge can never be added to one side only.
- */
+/** Wuling Starlight is the only supported car; the badge preset sent to the iPhone. */
 enum class CarBrandBadge(
     val key: String,
     val labelRes: Int,
     val iconRawRes: Int,
 ) {
-    DEFAULT("default", R.string.settings_car_brand_default, R.raw.ic_car_home),
-    WANGCHAO("wangchao", R.string.settings_car_brand_wangchao, R.raw.ic_car_wangchao),
-    HAIYANG("haiyang", R.string.settings_car_brand_haiyang, R.raw.ic_car_haiyang),
-    FANGCHENGBAO(
-        "fangchengbao",
-        R.string.settings_car_brand_fangchengbao,
-        R.raw.ic_car_fangchengbao,
-    ),
-    DENZA("denza", R.string.settings_car_brand_denza, R.raw.ic_car_denza),
-    YANGWANG("yangwang", R.string.settings_car_brand_yangwang, R.raw.ic_car_yangwang),
-    LINGHUI("linghui", R.string.settings_car_brand_linghui, R.raw.ic_car_linghui),
+    WULING("wuling", R.string.settings_car_brand_wuling, R.raw.ic_car_wuling),
     ;
 
     companion object {
-        /** Stored values from older builds or unknown keys fall back to the default BYD badge. */
-        fun fromKey(key: String?): CarBrandBadge =
-            entries.firstOrNull { it.key == key } ?: DEFAULT
+        fun fromKey(@Suppress("UNUSED_PARAMETER") key: String?): CarBrandBadge = WULING
     }
 }

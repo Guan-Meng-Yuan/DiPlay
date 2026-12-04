@@ -1,5 +1,8 @@
 package com.shilapi.xcertplay.airplay
 
+/** Navi window inset on a typical instrument-cluster panel (percent of width/height). */
+private val CLUSTER_SAFE_AREA = AirPlayInsets(top = 16, bottom = 25, left = 35, right = 36)
+
 /**
  * Where DiPlay draws the instruction card on top of the dashboard map.
  *
@@ -53,7 +56,7 @@ object ClusterTurnCardOverlay {
         choices.minByOrNull { kotlin.math.abs(it - value) } ?: choices.first()
 
     internal fun visibleWindow(panelWidth: Int, panelHeight: Int): CardRect {
-        val area = CarPlayClusterDisplay.SAFE_AREA_PERCENT
+        val area = CLUSTER_SAFE_AREA
         val left = panelWidth * area.left / 100
         val top = panelHeight * area.top / 100
         val width = panelWidth * (100 - area.left - area.right) / 100

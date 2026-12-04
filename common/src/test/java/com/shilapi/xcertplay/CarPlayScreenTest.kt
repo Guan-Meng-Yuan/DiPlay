@@ -154,15 +154,29 @@ class CarPlayScreenTest {
         val registered: () -> Unit = {}
         AirPlayPersistence.overlaySettingsListener = registered
 
-        // The setting no longer matters while a screen is open: the start goes to that screen.
+        // The setting no longer matters while a screen is open: the stray start is dropped.
         AirPlayPersistence.saveCarPlaySameTask(app, true)
         val forwarder = Robolectric.buildActivity(SameTaskCarPlayHostActivity::class.java).create()
         assertTrue(forwarder.get().isFinishing)
-        assertEquals(CarPlayHostActivity::class.java.name,
-            shadowOf(forwarder.get()).nextStartedActivity.component?.className)
+        assertNull(shadowOf(forwarder.get()).nextStartedActivity)
         forwarder.destroy()
 
         assertSame(registered, AirPlayPersistence.overlaySettingsListener)
+        assertSame(open.get(), CarPlayScreen.current())
+        assertFalse(open.get().isFinishing)
+    }
+
+    @Test fun usbAttachDoesNotRestartAnAlreadyOpenSameTaskScreen() {
+        AirPlayPersistence.saveCarPlaySameTask(app, true)
+        val open = open(SameTaskCarPlayHostActivity::class.java)
+        val usb = Intent(app, CarPlayHostActivity::class.java)
+            .setAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val forwarder = Robolectric.buildActivity(CarPlayHostActivity::class.java, usb).create()
+        screens += forwarder
+
+        assertTrue(forwarder.get().isFinishing)
+        assertNull(shadowOf(forwarder.get()).nextStartedActivity)
         assertSame(open.get(), CarPlayScreen.current())
         assertFalse(open.get().isFinishing)
     }

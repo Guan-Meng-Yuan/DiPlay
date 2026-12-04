@@ -10,6 +10,7 @@
     <string name="settings_switch_to_dark_appearance">Passa all’aspetto scuro</string>
     <string name="carplay_night_system">Segui il sistema Android</string>
     <string name="carplay_night_ambient">Segui la luce ambientale</string>
+    <string name="carplay_night_headlights">Segui i fari</string>
     <string name="carplay_night_day">Sempre giorno</string>
     <string name="carplay_night_night">Sempre notte</string>
     <string name="carplay_night_schedule">Pianificato</string>

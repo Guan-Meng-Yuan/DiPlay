@@ -102,6 +102,36 @@ class IphoneUsbHost(
         usbManager.deviceList.values.filter { matcher.matches(it.vendorId, it.productId) }
 
     /**
+     * Soft-replugs an already-attached iPhone so a just-written [setDevicePackage] preference
+     * takes effect without the driver unplugging the cable (Starlight boot-with-cable case).
+     * Tries hidden [UsbDeviceConnection.resetDevice] via reflection; if the node cannot be opened,
+     * toggles sysfs `authorized` through `su` when the head unit allows it.
+     */
+    fun forceSoftReplug(device: UsbDevice): Boolean {
+        requireConfiguredDevice(device)
+        val reset = runCatching {
+            val connection = usbManager.openDevice(device) ?: return@runCatching false
+            try {
+                val method = UsbDeviceConnection::class.java.getMethod("resetDevice")
+                method.invoke(connection) as Boolean
+            } finally {
+                runCatching { connection.close() }
+            }
+        }.getOrDefault(false)
+        if (reset) {
+            runCatching { onDiagnostic("USB soft-replug resetDevice ok name=${device.deviceName}") }
+            return true
+        }
+        val toggled = IphoneUsbAdbGrant.toggleAppleAuthorizedSysfs()
+        if (toggled) {
+            runCatching { onDiagnostic("USB soft-replug sysfs authorized toggle ok") }
+        } else {
+            runCatching { onDiagnostic("USB soft-replug unavailable for name=${device.deviceName}") }
+        }
+        return toggled
+    }
+
+    /**
      * Every USB device Android lists, as `vid:pid node` like [Ch341UsbHost.describe], sorted. When no iPhone is
      * listed, this shows whether Android sees anything on the head unit's port at all.
      */
@@ -116,6 +146,13 @@ class IphoneUsbHost(
     fun requestPermission(device: UsbDevice, allowAdbFallback: Boolean = true): PermissionRequest {
         requireConfiguredDevice(device)
         if (usbManager.hasPermission(device)) return PermissionRequest.AlreadyGranted(device)
+
+        // Priv-app MANAGE_USB can grant without a dialog or wireless ADB. Prefer that before the
+        // system USB permission UI — on some head units the activity exists but never completes.
+        if (allowAdbFallback && IphoneUsbAdbGrant.supported() && IphoneUsbAdbGrant.hasManageUsb(appContext)) {
+            runCatching { onDiagnostic("USB permission route=MANAGE_USB") }
+            return PermissionRequest.AdbRequired(device)
+        }
 
         val ui = UsbPermissionActivityProbe.inspect(appContext)
         if (ui.state != UsbPermissionActivityProbe.State.UNKNOWN) {

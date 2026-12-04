@@ -8,10 +8,20 @@
 
 ## 代码改动
 
+- **只做五菱星光有线 USB CarPlay**：无线（热点 / P2P / Bonjour / RFCOMM）与 BYD/吉利/DiLink 仪表盘等其它车型路径已从主链路拿掉；品牌固定五菱；运行时只走 USB NCM。插上数据线即可连接。
 - `LocalAdb` 默认端口改为 5557，不再尝试 5555。
 - 各语言里原来写着 `adb tcpip 5555` 的提示改成 5557。
 - 调试版 `versionNameSuffix` 为 `-starlight`。
 - 连接设置里有「打开工程模式」，打开 `com.desaysv.sgmwengmode.MainActivity`。无线 ADB 仍要在那个界面里手动打开。
+- 等待页、首页和桌面图标用的 `ic_carplay` 换成五菱全球银标（菱形双翼，不含 WULING 文字），背景透明，深色和浅色界面都能看清。
+- 星光 **不要**开「CarPlay 通话使用车机电话音频」：车机 `registerPhoneAccount` 报 non-voice capable，`placeCall` 还要 `CALL_PHONE`，Telecom 起不来。代码里该开关在星光上强制为关。
+- 星光通话不走 Android `usb_phone_call` BUS，也不切 `MODE_IN_COMMUNICATION`。车机原生蓝牙电话保持 `MODE_NORMAL`，靠 `SvCarAudioManager` 给 `AudioAttributes` 打 `key_car_audio_type`（`bt_phone` / `cp_phone`）并走厂商功放。CarPlay 走同一套：`StarlightCarAudio.enterPhone` → 打 `cp_phone` 标签、`setStreamToMcu(cp_phone)`、开 ECNR、transient focus（`USAGE_MEDIA` + tags）、若 `STREAM_VOICE_CALL` 音量为 0 则抬起、以及 `forceVolumeControlStream(STREAM_VOICE_CALL)`。挂断时 `leavePhone` 必须用 `-1` 清掉 force stream（AOSP 哨兵值）；**不要**传 `USE_DEFAULT_STREAM_TYPE`（`Integer.MIN_VALUE`），否则 `volControlStream` 卡成 `-2147483648`，挂断后媒体键全部报 `Bad stream type`、没有音量条。媒体开始播放时也会 `ensureDefaultVolumeControl` 自愈。方向盘音量条跟 `STREAM_VOICE_CALL`（最大 39）；中档听感偏小，所以通话 PCM 额外加 `CALL_SOFT_GAIN_DB`（当前 +9 dB）软增益，不改系统音量档位。
+- 方向盘音量键由车机 OEM KeyPolicy（SGMWBTPhone / MediaSession）处理，**不要**再注册 `SvKeyPolicyManager` 自己调音量——和 `forceVolumeControlStream` 叠在一起会一按两级。WheelKey Accessibility 在这台车上不必开。
+- 导航播报时 CarPlay 不抢共享音频焦点（叠在媒体上），OEM 仍把方控指到媒体。`StarlightCarAudio.enterNavigation` 在导航 PCM 写出时 `forceVolumeControlStream(navigation_audio_channel)`（实测 `11` / `STREAM_NAVIGATION`），播报结束 `leaveNavigation` 用 `-1` 清掉；通话 session 优先于导航。界面直接调 `STREAM_NAVIGATION` 本来就有效，这条只修方控指向。
+- Siri：下行（她说话）走媒体 `STREAM_MUSIC`（`media_audio_channel=3`），**不要**再打 `cp_siri`（会变成 `tags=stream=vr`，听感不对）。上行（你说话）仍用 `VOICE_RECOGNITION` 麦克风源。
+- 测通话音量时：**不要**把 iPhone 蓝牙电话连上车机（保持 BT 协议栈开着即可，无线 CarPlay 发现还要用）。只测 CarPlay 通话；方控音量键是 `24/25`。
+- 日志：`xcertplay-usb` 的 `Audio: starlight tagged type=cp_phone` / `phone focus` / `forceVolumeControlStream STREAM_VOICE_CALL`。`setStreamToMcu` 若报 “No external power amplifier” 仍可出声，以有声音 + 电话音量条为准。
+- **跟随大灯**：这台固件不发 `HEADLAMP_ON/OFF` 广播。SGMWSetting 跟的是 VHAL 位置灯 `ID_POSITION_LIGHTS`（`0x23705085`，area 1/2，值为 `byte[]`，首字节非 0 = 开）。自动大灯也是翻同一属性。DiPlay 用反射订该属性，并把 `UiModeManager` 夜色同步给车机主题（需已授予 `WRITE_SECURE_SETTINGS`）。读属性需要特权权限 `android.car.permission.CAR_EXTERIOR_LIGHTS`，调试包请用 `./scripts/install_starlight_privapp.sh` 装成 `/system/priv-app/DiPlayHudTest`，不要用普通 `adb install`。
 
 ## 车机实测配置（已生效）
 
@@ -21,9 +31,18 @@
 
 ### 2. 重启免 ADB 授权：`usb_device_manager.xml`
 
-星光删掉了系统的 `UsbPermissionActivity`，重启后无线 ADB 5557 也会关闭。通过 root ADB 调用车机自身的 `IUsbManager.setDevicePackage(device, "com.shihab.diplay.hudtest", 0)`，系统会在 `/data/system/users/0/usb_device_manager.xml` 写入永久绑定（注意：iPhone 上报的 USB 序列号为 40 字节，尾部含 16 个 `\0`，由系统序列化为 `&#0;`）。重启后无需打开无线 ADB，拔插 iPhone 即可自动授权并进入 CarPlay。
+星光删掉了系统的 `UsbPermissionActivity`，重启后无线 ADB 5557 也会关闭。以 priv-app 安装并白名单 `MANAGE_USB` 后，LingPlay 会在连接时自己调用 `IUsbManager.setDevicePackage` + `grantDevicePermission`，把当前 iPhone 永久绑到 `com.shihab.diplay.hudtest`（写入 `/data/system/users/0/usb_device_manager.xml`；iPhone 序列号 40 字节，尾部 16 个 `\0` 会序列化成 `&#0;`）。
 
-如需增加其他 iPhone，插上新手机后临时打开一次无线 ADB，再次调用 `setDevicePackage` 追加即可。
+**Android 9 隐藏 API：** 仅有 priv-app + `MANAGE_USB` 不够。进程内反射 `IUsbManager` 会被 greylist 拦住（日志里常变成 `ADB_UNAVAILABLE`，其实是反射失败）。这台车的 eng `su` 是 `su -p <密码> 0 sh -c …`，密码为 `sgmw**HK_305`，已写进 `IphoneUsbAdbGrant.STARLIGHT_SU_PASSWORD`，反射失败时应用内可以走这条 root 授权。仍应同时：
+
+1. 安装脚本写入 `settings put global hidden_api_policy_p_apps 1`（以及 `hidden_api_policy_pre_p_apps` / `hidden_api_policy`）
+2. 代码里在授权前调用 `VMRuntime.setHiddenApiExemptions(new String[]{"L"})`
+
+授权后若当前这次插入仍 `hasPermission=false`（开机就插着线常见），代码会 `resetDevice` / sysfs `authorized` 软复位，不必再手动拔插。
+
+插上即用（不用点图标）：`CarPlayHostActivity` 已声明 `USB_DEVICE_ATTACHED`；写好 `setDevicePackage` 后，系统会在插上 iPhone 时直接打开 CarPlay。另开「车机启动后打开」+「打开时连接」，开车后即使还没插线也会先起来等手机。
+
+没有 priv-app / `MANAGE_USB` 时，仍可临时打开无线 ADB，用 root shell 调同一次 `setDevicePackage` 追加绑定。
 
 ### 3. 车机声道映射（媒体 / 导航 / 通话）
 
@@ -31,19 +50,27 @@
 
 | 音频用途 | 车机流编号 | 系统名称 | 输出设备 | DiPlay 设置 |
 | --- | --- | --- | --- | --- |
-| 通话 | `0` | `STREAM_VOICE_CALL` | 通话声道 | `call_media_output=false`（默认走 `USAGE_VOICE_COMMUNICATION`） |
+| 通话 | `0` | `STREAM_VOICE_CALL` | 厂商 `cp_phone` 功放（非 `usb_phone_call`） | 关「车机电话音频」；`StarlightCarAudio` 打 `cp_phone` + `forceVolumeControlStream(VOICE_CALL)`；PCM `+9 dB` 软增益 |
 | 音乐 / 媒体 | `3` | `STREAM_MUSIC` | `Speaker`（主输出） | `media_audio_channel=3` |
-| 导航播报 | `11` | `STREAM_NAVIGATION` | `Speaker 2`（`navi_tts_out` 独立导航输出） | `navigation_audio_channel=11` |
+| 导航播报 | `11` | `STREAM_NAVIGATION` | `Speaker 2`（`navi_tts_out` 独立导航输出） | `navigation_audio_channel=11`；播报中 `forceVolumeControlStream(11)` 让方控跟导航条 |
 
 （备选导航流：`16` 为 `STREAM_EXT_NAVIGATION`，同样走 `navi_tts_out`。）
 
-### 4. 方控适配（347 电话/语音键）
+### 4. 开机自动连接
+
+星光默认开启「打开 LingPlay 时连接」和「开机自动启动」，并把 CarPlay 放在 LingPlay 同一任务里（切到其他应用可保活）。开机时不要用 `CLEAR_TOP` 再拉一次 LingPlay：会把正在连接的同任务 CarPlay 页清掉，看起来像进了连接状态又退回设置页，需要再点一次「连接手机」。USB 重新枚举触发的 `CarPlayHostActivity` 也不要去重启已在连接中的同任务页。
+
+`install_starlight_privapp.sh` 在重启后会先 `am force-stop`（好写 hidden API 与 USB 偏好），若不停干净就启动，会把正在配对的会话取消（日志：`Lockdown pairing was cancelled` + `Activity destroyed`）。脚本必须在 seed / soft-replug **之后**再 `am start` 一次 LingPlay。
+
+### 5. 方控适配（347 电话/语音键）
 
 实测这台星光方向盘传到安卓层的按键：音量 `24/25`、切歌 `87/88`、电话/语音键 `347`（`KEYCODE_VOICE_CONTROL`，不被系统拦截）。已在 `StarlightWheelKey` 中适配 `347`（不触发 Siri）：
 
 - 无通话时短按：CarPlay **播放 / 暂停**
 - 来电响铃时短按：**接听电话**
 - 通话中 / 拨号中短按：**挂断电话**
+
+通话相位来自 iAP2 `CallStateUpdate`（`0x4155`）。`Iap2ControlMessages.subscriptions()` 会发 `StartCallStateUpdates`；`CarPlayController.onRouteFrame` 把帧喂给 `CarPlayCallTracker`，方控据此在接听 / 挂断 / 播放暂停之间切换。会话结束时清空。
 
 ## 已设置的开机 ADB
 

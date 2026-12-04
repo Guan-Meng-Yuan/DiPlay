@@ -6,6 +6,7 @@ import android.content.res.Configuration
 internal class ThemeModeDiagnostics {
     enum class Source(val label: String, val force: Boolean = false) {
         CARPLAY_MODE("carplay-mode"),
+        APP_APPEARANCE("app-appearance", true),
         CREATE("create", true),
         START("start", true),
         STOP("stop", true),

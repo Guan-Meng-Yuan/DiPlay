@@ -477,12 +477,62 @@ class AirPlaySession(
 
     private fun sendPendingNightModeLocked(): Boolean {
         val night = pendingNightMode ?: return true
-        val sent = sendCommandLocked(
+        // Legacy path (pre-appearance /info fields). Still needed for older iOS and for maps
+        // when only setNightMode is honored (#1021).
+        val legacy = sendCommandLocked(
             linkedMapOf("type" to "setNightMode", "params" to linkedMapOf("nightMode" to night)),
         )
+        // When /info declares ui/map appearance Mode+Setting, iOS 18+ / 27 often ignores
+        // setNightMode for CarPlay chrome until reconnect. OEM stacks also send these
+        // (LIVI / mib2q: appearanceMode 0|1, appearanceSetting matches /info, usually 2=Auto).
+        val mode = if (night) 1 else 0
+        val setting = 2
+        val mainUi = sendAppearanceUpdateLocked(
+            "uiAppearanceUpdate",
+            AirPlayInfoPlist.MAIN_UUID,
+            mode,
+            setting,
+        )
+        val mainMap = sendAppearanceUpdateLocked(
+            "mapAppearanceUpdate",
+            AirPlayInfoPlist.MAIN_UUID,
+            mode,
+            setting,
+        )
+        var clusterOk = true
+        if (config.cluster != null) {
+            clusterOk = sendAppearanceUpdateLocked(
+                "uiAppearanceUpdate",
+                AirPlayInfoPlist.ALT_UUID,
+                mode,
+                setting,
+            ) && sendAppearanceUpdateLocked(
+                "mapAppearanceUpdate",
+                AirPlayInfoPlist.ALT_UUID,
+                mode,
+                setting,
+            )
+        }
+        val sent = legacy && mainUi && mainMap && clusterOk
         if (sent) pendingNightMode = null
         return sent
     }
+
+    private fun sendAppearanceUpdateLocked(
+        type: String,
+        uuid: String,
+        appearanceMode: Int,
+        appearanceSetting: Int,
+    ): Boolean = sendCommandLocked(
+        linkedMapOf(
+            "type" to type,
+            "params" to linkedMapOf(
+                "uuid" to uuid,
+                "appearanceMode" to appearanceMode,
+                "appearanceSetting" to appearanceSetting,
+            ),
+        ),
+    )
 
     private fun sendHidReport(uid: Int, report: ByteArray): Boolean =
         sendCommand(

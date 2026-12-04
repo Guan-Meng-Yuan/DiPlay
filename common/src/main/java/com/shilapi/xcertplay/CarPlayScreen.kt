@@ -40,6 +40,13 @@ internal object CarPlayScreen {
         val other = current()
         val target = other?.javaClass ?: preferred(screen)
         if (target != screen.javaClass) {
+            // USB re-attach during wired bring-up starts CarPlayHostActivity while SameTask is already
+            // connecting. Re-starting the open screen can tear down USBMUX mid-handshake; drop the stray.
+            if (other != null && other.javaClass == target) {
+                Log.i(TAG, "CarPlay screen ${screen.javaClass.simpleName} dropped; ${target.simpleName} already open")
+                if (screen.isTaskRoot) screen.finishAndRemoveTask() else screen.finish()
+                return true
+            }
             Log.i(TAG, "CarPlay screen ${screen.javaClass.simpleName} forwarded to ${target.simpleName}")
             // The extras carry the USB device of an attachment and requests such as the picture controls.
             val started = OwnScreenStart.start(screen, Intent(screen.intent).setClass(screen, target).setFlags(0))

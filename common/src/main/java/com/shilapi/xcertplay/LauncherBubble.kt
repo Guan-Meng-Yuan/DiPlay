@@ -26,7 +26,6 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.shilapi.xcertplay.glance.CarPlayGlance
 import com.shilapi.xcertplay.host.R
 import kotlin.math.roundToInt
 
@@ -305,7 +304,7 @@ internal object LauncherBubble {
 
     /** CarPlay when a session is up, the settings screen otherwise. */
     private fun openCarPlay(context: Context) {
-        val target = if (CarPlayGlance.snapshot().connected) {
+        val target = if (CarPlayBackgroundSession.active) {
             CarPlayScreen.target(context)
         } else {
             DiPlayActivity::class.java

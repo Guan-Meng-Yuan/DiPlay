@@ -6,7 +6,6 @@ import android.os.Build
 import com.shilapi.xcertplay.airplay.AirPlayDisplaySettings
 import com.shilapi.xcertplay.airplay.AirPlayPhysicalSizeBasis
 import com.shilapi.xcertplay.airplay.CarPlayDisplayScale
-import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 import com.shilapi.xcertplay.airplay.ClusterSpeedometerOverlay
 import com.shilapi.xcertplay.airplay.ClusterTurnCardOverlay
 import com.shilapi.xcertplay.airplay.CarPlayUiScale
@@ -14,11 +13,8 @@ import com.shilapi.xcertplay.airplay.AirPlayIdentity
 import com.shilapi.xcertplay.airplay.PairingStore
 import com.shilapi.xcertplay.airplay.SafeAreaCodec
 import com.shilapi.xcertplay.airplay.SafeAreaRect
-import com.shilapi.xcertplay.orchestration.ManualHotspotBand
-import com.shilapi.xcertplay.orchestration.ManualHotspotSecurity
 import com.shilapi.xcertplay.orchestration.MfiTarget
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
-import com.shilapi.xcertplay.network.WifiP2pChannels
 import com.shilapi.xcertplay.transport.LockdownPairRecord
 import java.io.File
 import java.security.MessageDigest
@@ -70,7 +66,7 @@ object AirPlayPersistence {
     private const val KEY_MODEL = "model"
     private const val KEY_OEM_LABEL = "oem_label"
     private const val KEY_CAR_BRAND = "car_brand_badge"
-    private const val KEY_APP_APPEARANCE = "app_appearance"
+    const val KEY_APP_APPEARANCE = "app_appearance"
     private const val KEY_CARPLAY_NIGHT_MODE = "carplay_night_mode"
     private const val KEY_CARPLAY_NIGHT_START = "carplay_night_start_minute"
     private const val KEY_CARPLAY_NIGHT_END = "carplay_night_end_minute"
@@ -432,33 +428,13 @@ object AirPlayPersistence {
             .apply()
     }
 
-    fun loadWirelessHotspotMode(context: Context): WirelessHotspotMode {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val stored = prefs.getString(KEY_WIRELESS_HOTSPOT_MODE, null)
-        val mode = WirelessHotspotMode.entries.firstOrNull { it.name == stored }
-            ?: WirelessHotspotMode.MANUAL
-        val supported = if (mode == WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode
-        if (stored != supported.name) saveWirelessHotspotMode(context, supported)
-        return supported
-    }
+    fun loadWirelessHotspotMode(@Suppress("UNUSED_PARAMETER") context: Context): WirelessHotspotMode =
+        WirelessHotspotMode.MANUAL
 
-    fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) {
-        val supported = if (mode == WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode
+    fun saveWirelessHotspotMode(context: Context, @Suppress("UNUSED_PARAMETER") mode: WirelessHotspotMode) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_WIRELESS_HOTSPOT_MODE, supported.name)
+            .putString(KEY_WIRELESS_HOTSPOT_MODE, WirelessHotspotMode.MANUAL.name)
             .apply()
-    }
-
-    fun loadWifiP2pPreferredChannel(context: Context): Int = runCatching {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY_WIFI_P2P_PREFERRED_CHANNEL, WifiP2pChannels.AUTO)
-            .takeIf(WifiP2pChannels::isValid) ?: WifiP2pChannels.AUTO
-    }.getOrDefault(WifiP2pChannels.AUTO)
-
-    fun saveWifiP2pPreferredChannel(context: Context, channel: Int) {
-        require(WifiP2pChannels.isValid(channel))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_WIFI_P2P_PREFERRED_CHANNEL, channel).apply()
     }
 
     /** Wi-Fi Direct: pause the car's own Wi-Fi search while CarPlay runs (on by default, needs ADB). */
@@ -516,19 +492,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    fun loadManualHotspotBand(context: Context): ManualHotspotBand {
-        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_MANUAL_HOTSPOT_BAND, null)
-        return ManualHotspotBand.entries.firstOrNull { it.name == stored }
-            ?: ManualHotspotBand.AUTO
-    }
-
-    fun saveManualHotspotBand(context: Context, band: ManualHotspotBand) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_MANUAL_HOTSPOT_BAND, band.name)
-            .apply()
-    }
-
     fun loadManualHotspotChannel(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt(KEY_MANUAL_HOTSPOT_CHANNEL, 0)
@@ -537,23 +500,6 @@ object AirPlayPersistence {
     fun saveManualHotspotChannel(context: Context, channel: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_MANUAL_HOTSPOT_CHANNEL, channel.coerceIn(0, 196))
-            .apply()
-    }
-
-    fun loadManualHotspotSecurity(context: Context): ManualHotspotSecurity {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val stored = prefs.getString(KEY_MANUAL_HOTSPOT_SECURITY, null)
-        return ManualHotspotSecurity.entries.firstOrNull { it.name == stored }
-            ?: if (loadManualHotspotPassphrase(context).isEmpty()) {
-                ManualHotspotSecurity.OPEN
-            } else {
-                ManualHotspotSecurity.WPA2
-            }
-    }
-
-    fun saveManualHotspotSecurity(context: Context, security: ManualHotspotSecurity) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_MANUAL_HOTSPOT_SECURITY, security.name)
             .apply()
     }
 
@@ -706,12 +652,15 @@ object AirPlayPersistence {
             .putInt(KEY_AMBIENT_LUX_THRESHOLD, threshold.lux).apply()
     }
 
+    fun airplayPrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
     fun loadAppAppearance(context: Context): AppAppearance = AppAppearance.fromKey(
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_APP_APPEARANCE, null),
+        airplayPrefs(context).getString(KEY_APP_APPEARANCE, null),
     )
 
     fun saveAppAppearance(context: Context, appearance: AppAppearance) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        airplayPrefs(context).edit()
             .putString(KEY_APP_APPEARANCE, appearance.key).apply()
     }
 
@@ -1120,15 +1069,7 @@ object AirPlayPersistence {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ADAPT_PIP_RESOLUTION, enabled).apply()
     }
 
-    fun loadClusterContent(context: Context): CarPlayClusterDisplay.Content =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CLUSTER_CONTENT, null)
-            ?.let { name -> CarPlayClusterDisplay.Content.entries.firstOrNull { it.name == name } }
-            ?: if (AdbClusterRouter.enabled(context) && !loadLegacyClusterEnabled(context)) CarPlayClusterDisplay.Content.INSTRUMENTS else CarPlayClusterDisplay.Content.MAP
-
-    fun saveClusterContent(context: Context, content: CarPlayClusterDisplay.Content) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_CLUSTER_CONTENT, content.name).apply()
-        overlaySettingsListener?.invoke()
-    }
+    fun loadClusterContent(context: Context): String = "MAP"
 
     /** Fingers for the swipe-down that opens settings; some head units reserve three. */
     fun loadSettingsGestureFingers(context: Context): Int =
@@ -1185,37 +1126,37 @@ object AirPlayPersistence {
     fun loadClusterMarkerXPercent(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.contains(KEY_CLUSTER_MARKER_X_PERCENT)) {
-            return ClusterTurnCardOverlay.snap(prefs.getInt(KEY_CLUSTER_MARKER_X_PERCENT, 50), CarPlayClusterDisplay.markerXPercents)
+            return ClusterTurnCardOverlay.snap(prefs.getInt(KEY_CLUSTER_MARKER_X_PERCENT, 50), ClusterTurnCardOverlay.xPercents)
         }
         val step = prefs.getInt(KEY_CLUSTER_MARKER_X, 0)
         return ClusterTurnCardOverlay.snap(
-            50 + step * CarPlayClusterDisplay.MARKER_STEP_PERCENT,
-            CarPlayClusterDisplay.markerXPercents,
+            50 + step * ClusterTurnCardOverlay.STEP_PERCENT,
+            ClusterTurnCardOverlay.xPercents,
         )
     }
 
     fun saveClusterMarkerXPercent(context: Context, percent: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_CLUSTER_MARKER_X_PERCENT,
-                ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerXPercents)).apply()
+                ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.xPercents)).apply()
     }
 
     fun loadClusterMarkerYPercent(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.contains(KEY_CLUSTER_MARKER_Y_PERCENT)) {
-            return ClusterTurnCardOverlay.snap(prefs.getInt(KEY_CLUSTER_MARKER_Y_PERCENT, 45), CarPlayClusterDisplay.markerYPercents)
+            return ClusterTurnCardOverlay.snap(prefs.getInt(KEY_CLUSTER_MARKER_Y_PERCENT, 45), ClusterTurnCardOverlay.yPercents)
         }
         val step = prefs.getInt(KEY_CLUSTER_MARKER_Y, 0)
         return ClusterTurnCardOverlay.snap(
-            45 + step * CarPlayClusterDisplay.MARKER_STEP_PERCENT,
-            CarPlayClusterDisplay.markerYPercents,
+            45 + step * ClusterTurnCardOverlay.STEP_PERCENT,
+            ClusterTurnCardOverlay.yPercents,
         )
     }
 
     fun saveClusterMarkerYPercent(context: Context, percent: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_CLUSTER_MARKER_Y_PERCENT,
-                ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerYPercents)).apply()
+                ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.yPercents)).apply()
     }
 
     /**
@@ -1227,18 +1168,18 @@ object AirPlayPersistence {
         if (prefs.contains(KEY_CLUSTER_SMALL_WINDOW_MARKER_X_PERCENT)) {
             return ClusterTurnCardOverlay.snap(
                 prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X_PERCENT, 80),
-                CarPlayClusterDisplay.markerXPercents,
+                ClusterTurnCardOverlay.xPercents,
             )
         }
         val legacyStep = prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X, 3)
         val legacyPercent = (Math.round((49.5 + legacyStep * 10) / 5) * 5).toInt()
-        return ClusterTurnCardOverlay.snap(legacyPercent, CarPlayClusterDisplay.markerXPercents)
+        return ClusterTurnCardOverlay.snap(legacyPercent, ClusterTurnCardOverlay.xPercents)
     }
 
     fun saveClusterSmallWindowMarkerXPercent(context: Context, percent: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X_PERCENT,
-                ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerXPercents)).apply()
+                ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.xPercents)).apply()
     }
 
     fun loadClusterSmallWindowMarkerYPercent(context: Context): Int {
@@ -1246,18 +1187,18 @@ object AirPlayPersistence {
         if (prefs.contains(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y_PERCENT)) {
             return ClusterTurnCardOverlay.snap(
                 prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y_PERCENT, 45),
-                CarPlayClusterDisplay.markerYPercents,
+                ClusterTurnCardOverlay.yPercents,
             )
         }
         val legacyStep = prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y, 0)
         val legacyPercent = (Math.round((45.5 + legacyStep * 10) / 5) * 5).toInt()
-        return ClusterTurnCardOverlay.snap(legacyPercent, CarPlayClusterDisplay.markerYPercents)
+        return ClusterTurnCardOverlay.snap(legacyPercent, ClusterTurnCardOverlay.yPercents)
     }
 
     fun saveClusterSmallWindowMarkerYPercent(context: Context, percent: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y_PERCENT,
-                ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerYPercents)).apply()
+                ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.yPercents)).apply()
     }
 
 
@@ -1400,32 +1341,32 @@ object AirPlayPersistence {
         overlaySettingsListener?.invoke()
     }
 
-    fun loadClusterMapScalePercent(context: Context): Int = CarPlayClusterDisplay.STREAM_SCALE_PERCENT.let { default ->
+    fun loadClusterMapScalePercent(context: Context): Int = 100.let { default ->
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CLUSTER_MAP_SCALE, default)
-            .takeIf { it in CarPlayClusterDisplay.scalePresets } ?: default
+            .takeIf { it in listOf(50, 75, 100) } ?: default
     }
 
     fun saveClusterMapScalePercent(context: Context, percent: Int) {
-        if (percent !in CarPlayClusterDisplay.scalePresets) return
+        if (percent !in listOf(50, 75, 100)) return
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_CLUSTER_MAP_SCALE, percent).apply()
     }
 
     fun loadClusterMarkerHorizontalStep(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CLUSTER_MARKER_X, 0)
-            .coerceIn(CarPlayClusterDisplay.horizontalSteps)
+            .coerceIn(0..10)
 
     fun saveClusterMarkerHorizontalStep(context: Context, step: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_CLUSTER_MARKER_X, step.coerceIn(CarPlayClusterDisplay.horizontalSteps)).apply()
+            .putInt(KEY_CLUSTER_MARKER_X, step.coerceIn(0..10)).apply()
     }
 
     fun loadClusterMarkerVerticalStep(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CLUSTER_MARKER_Y, 0)
-            .coerceIn(CarPlayClusterDisplay.verticalSteps)
+            .coerceIn(0..10)
 
     fun saveClusterMarkerVerticalStep(context: Context, step: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_CLUSTER_MARKER_Y, step.coerceIn(CarPlayClusterDisplay.verticalSteps)).apply()
+            .putInt(KEY_CLUSTER_MARKER_Y, step.coerceIn(0..10)).apply()
     }
 
     /** 0 off, 1 always small-window positions, 2 auto from the cluster. Default off. */
@@ -1441,21 +1382,21 @@ object AirPlayPersistence {
     fun loadClusterSmallWindowMarkerHorizontalStep(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X, 3)
-            .coerceIn(CarPlayClusterDisplay.horizontalSteps)
+            .coerceIn(0..10)
 
     fun saveClusterSmallWindowMarkerHorizontalStep(context: Context, step: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X, step.coerceIn(CarPlayClusterDisplay.horizontalSteps)).apply()
+            .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X, step.coerceIn(0..10)).apply()
     }
 
     fun loadClusterSmallWindowMarkerVerticalStep(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y, 0)
-            .coerceIn(CarPlayClusterDisplay.verticalSteps)
+            .coerceIn(0..10)
 
     fun saveClusterSmallWindowMarkerVerticalStep(context: Context, step: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y, step.coerceIn(CarPlayClusterDisplay.verticalSteps)).apply()
+            .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y, step.coerceIn(0..10)).apply()
     }
 
     // Cluster mapping has its own key; never reuse the main display mapping at the same resolution.

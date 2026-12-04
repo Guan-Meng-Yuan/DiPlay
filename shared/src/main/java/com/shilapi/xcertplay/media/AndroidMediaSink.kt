@@ -24,7 +24,6 @@ import com.shilapi.xcertplay.airplay.MicrophoneConfig
 import com.shilapi.xcertplay.airplay.VideoCodec
 import com.shilapi.xcertplay.airplay.toHexString
 import com.shilapi.xcertplay.compat.AudioFocusRequestCompat
-import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
@@ -323,6 +322,7 @@ class AndroidMediaSink(
     private val microphoneUplinks = ConcurrentHashMap<AudioStreamId, MicrophoneUplink>()
     private val audioModeLock = Any()
     private var communicationModeStream: AudioStreamId? = null
+    private var starlightPhoneStream: AudioStreamId? = null
     private var callSpeaker: CallSpeaker? = null // guarded by audioModeLock
     private var earpieceFallbackTried = false // guarded by audioModeLock
     private val pendingVideoCodec = ConcurrentHashMap<Int, VideoCodec>()
@@ -589,8 +589,21 @@ class AndroidMediaSink(
     }
 
     override fun onAudioStarted(id: AudioStreamId, format: AudioFormat, firstSample: Int) {
+        // Enter the phone amp before the track is built. Starlight never attaches usb_phone_call;
+        // it routes through SvCarAudioManager cp_phone (native BT stays MODE_NORMAL). Other units
+        // still need MODE_IN_COMMUNICATION so Telecom-less CarPlay can open the voice path.
+        if (format.audioType == TELEPHONY_AUDIO_TYPE &&
+            !callPlaysAsMedia() &&
+            !PhoneAudioRoute.isHoldingCarPhoneAudio()
+        ) {
+            if (StarlightCarAudio.isStarlight()) enterStarlightPhone(id) else enterCommunicationMode(id)
+        }
         audioRenderer(id, format).start()
-        if (format.audioType == "media") updateMediaAudio(id, true)
+        if (format.audioType == "media") {
+            // Heal a stuck volControlStream left by a previous phone session (or process death mid-call).
+            StarlightCarAudio.ensureDefaultVolumeControl(appContext)
+            updateMediaAudio(id, true)
+        }
     }
 
     override fun onAudioRtp(id: AudioStreamId, format: AudioFormat, rtp: ByteArray, sample: Int) {
@@ -603,6 +616,8 @@ class AndroidMediaSink(
             callEchoReferences.remove(id)
         }
         updateMediaAudio(id, false)
+        // Telephony may have entered the call path from onAudioStarted before the mic joined.
+        if (!microphoneUplinks.containsKey(id)) restoreCallAudio(id)
     }
 
     private fun updateMediaAudio(id: AudioStreamId, active: Boolean) {
@@ -618,7 +633,11 @@ class AndroidMediaSink(
         // This callback runs on the downlink thread; microphone failures must not stop playback.
         try {
             val speakerphoneCall = config.audioType == "telephony" && callPlaysAsMedia()
-            if (config.audioType == "telephony" && !speakerphoneCall) enterCommunicationMode(id)
+            // isHolding, not the setting flag: a refused Telecom call used to skip this forever.
+            if (config.audioType == "telephony" && !speakerphoneCall &&
+                !PhoneAudioRoute.isHoldingCarPhoneAudio()) {
+                if (StarlightCarAudio.isStarlight()) enterStarlightPhone(id) else enterCommunicationMode(id)
+            }
             val uplink = microphoneUplinks.computeIfAbsent(id) {
                 MicrophoneUplink(config, onAudioDiagnostic,
                     speakerphoneCall = speakerphoneCall,
@@ -627,7 +646,7 @@ class AndroidMediaSink(
             }
             if (!uplink.start()) {
                 microphoneUplinks.remove(id, uplink)
-                restoreAudioMode(id)
+                restoreCallAudio(id)
             }
         } catch (error: Exception) {
             Log.e("xcertplay-usb", "microphone start failed stream=$id", error)
@@ -640,18 +659,50 @@ class AndroidMediaSink(
         try {
             microphoneUplinks.remove(id)?.close()
         } finally {
-            restoreAudioMode(id)
+            restoreCallAudio(id)
         }
     }
 
     /**
      * A call plays on the media output, without Android's call mode, while DiPlay has paused the car Bluetooth (no
      * SCO), or when the driver chose it for a head unit whose call path stays silent although music plays (#1198,
-     * #1214). The car's phone audio state needs the call mode, so it overrides the driver's choice.
+     * #1214). The car's phone audio state (Telecom) owns the phone bus, so it must win over both Bluetooth pause and
+     * the media-output setting — otherwise Starlight keeps STREAM_MUSIC for calls.
      */
-    private fun callPlaysAsMedia(): Boolean =
-        (appContext != null && BydBluetoothSuspend.isSuspendedByUs(appContext)) ||
-            (runCatching(callMediaOutput).getOrDefault(false) && !PhoneAudioRoute.carPlayCallsUseCarAudio())
+    private fun callPlaysAsMedia(): Boolean {
+        if (PhoneAudioRoute.carPlayCallsUseCarAudio()) return false
+        // Starlight owns the phone amp through SvCarAudioManager cp_phone; never remap to media.
+        if (StarlightCarAudio.isStarlight()) return false
+        return runCatching(callMediaOutput).getOrDefault(false)
+    }
+
+    private fun enterStarlightPhone(id: AudioStreamId) {
+        synchronized(audioModeLock) {
+            if (starlightPhoneStream != null) return
+            starlightPhoneStream = id
+        }
+        val ok = StarlightCarAudio.enterPhone(appContext, StarlightCarAudio.TYPE_CP_PHONE)
+        Log.i("xcertplay-usb", "Audio: starlight cp_phone entered stream=$id ok=$ok")
+        runCatching { onAudioDiagnostic("Audio: starlight cp_phone entered stream=$id ok=$ok") }
+    }
+
+    private fun restoreStarlightPhone(id: AudioStreamId?) {
+        val active = synchronized(audioModeLock) {
+            val current = starlightPhoneStream ?: return
+            if (id != null && id != current) return
+            starlightPhoneStream = null
+            current
+        }
+        StarlightCarAudio.leavePhone(appContext, StarlightCarAudio.TYPE_CP_PHONE)
+        Log.i("xcertplay-usb", "Audio: starlight cp_phone left stream=$active")
+        runCatching { onAudioDiagnostic("Audio: starlight cp_phone left stream=$active") }
+    }
+
+    /** Leaves whichever call path this sink opened: Starlight MCU phone or Android MODE_IN_COMMUNICATION. */
+    private fun restoreCallAudio(id: AudioStreamId?) {
+        restoreStarlightPhone(id)
+        restoreAudioMode(id)
+    }
 
     private fun enterCommunicationMode(id: AudioStreamId) {
         val manager = audioManager ?: return
@@ -752,7 +803,7 @@ class AndroidMediaSink(
             microphoneUplinks.values.forEach(MicrophoneUplink::close)
         } finally {
             microphoneUplinks.clear()
-            restoreAudioMode(null)
+            restoreCallAudio(null)
         }
     }
 
@@ -796,7 +847,7 @@ class AndroidMediaSink(
         // A replacement owns a fresh ring: the old worker can still finish a blocking write.
         // The car's phone audio state cancels the echo itself; a second canceller would work against it.
         val echoReference = if (callEchoCancellation && format.audioType == TELEPHONY_AUDIO_TYPE && format.sampleRate > 0 &&
-            !PhoneAudioRoute.carPlayCallsUseCarAudio()) {
+            !PhoneAudioRoute.isHoldingCarPhoneAudio()) {
             EchoReference(format.sampleRate).also { callEchoReferences[id] = it }
         } else {
             callEchoReferences.remove(id)
@@ -819,9 +870,16 @@ class AndroidMediaSink(
         ).also {
             if (format.audioType == TELEPHONY_AUDIO_TYPE) it.callBufferMillis = callBufferMillis
             it.readMusicVolume = ::readMusicVolume
+            it.phoneAudio = audioManager
+            it.volumeControlContext = appContext
+            // AudioRenderer is file-level: stash call-route flags here (it cannot see appContext).
+            it.callRouteDiagBtSuspended = false
+            it.callRouteDiagMediaOutput = runCatching(callMediaOutput).getOrDefault(false)
+            it.callRouteDiagCarPhoneAudio = PhoneAudioRoute.isHoldingCarPhoneAudio()
             it.setNavigationAttenuationDb(navigationAttenuationDb)
             it.setCallAttenuationDb(callAttenuationDb)
-            if (format.audioType == TELEPHONY_AUDIO_TYPE) it.onRoutedToEarpiece = { moveCallToLoudspeaker(id) }
+            if (format.audioType == TELEPHONY_AUDIO_TYPE) it.onRoutedToEarpiece =
+                if (Build.DEVICE == "spm8666p2_64_car") null else ({ moveCallToLoudspeaker(id) })
             audioRenderers[id] = it
             // Cover a Settings change made while this renderer was being prepared.
             it.setNavigationAttenuationDb(navigationAttenuationDb)
@@ -1960,6 +2018,14 @@ private class AudioRenderer(
         if (!speakerphoneCall && mappedSelection().channel == AudioChannel.MEDIA) MediaFocusRestart() else null
     /** Reads Android's music volume for the report; a property like [callBufferMillis]. */
     var readMusicVolume: () -> MusicVolume? = { null }
+    var phoneAudio: AudioManager? = null
+    /** Application context for Starlight nav/phone volume-control stream steering. */
+    var volumeControlContext: Context? = null
+    /** Snapshot from [AndroidMediaSink] for [reportCallRouteDiag]; not live prefs. */
+    var callRouteDiagBtSuspended: Boolean = false
+    var callRouteDiagMediaOutput: Boolean = false
+    var callRouteDiagCarPhoneAudio: Boolean = false
+    private var starlightNavVolumeEntered = false
     private var musicVolume: MusicVolume? = null
     private var mediaStartReported = false
     private var playbackStartedNs = 0L
@@ -2030,6 +2096,7 @@ private class AudioRenderer(
         // vendor codec stop that release() may block in.
         stopTrackNow()
         NavigationPlayback.close(navigationPlaybackToken)
+        leaveStarlightNavVolume()
         thread.interrupt()
     }
 
@@ -2142,6 +2209,29 @@ private class AudioRenderer(
         }
     }
 
+    private fun bindPhoneBus(track: AudioTrack) {
+        val manager = phoneAudio ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        val devices = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val bus = devices.firstOrNull { it.address == "usb_phone_call" }
+            ?: devices.firstOrNull {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                    it.type == AudioDeviceInfo.TYPE_BUS &&
+                    it.address.contains("phone", ignoreCase = true)
+            }
+        val line = if (bus == null) {
+            "Audio: usb_phone_call missing mode=${manager.mode} devices=" +
+                devices.joinToString { "${it.type}:${it.address}" }
+        } else {
+            val ok = track.setPreferredDevice(bus)
+            val routed = runCatching { track.routedDevice }.getOrNull()
+            "Audio: call device preferred=${bus.type}:${bus.address} ok=$ok " +
+                "mode=${manager.mode} routed=${routed?.type}:${routed?.address}"
+        }
+        Log.i(TAG, line)
+        runCatching { report(line) }
+    }
+
     private fun createTrack() {
         diagnosticStage = "track-buffer-size"
         val encoding = AndroidAudioFormat.ENCODING_PCM_16BIT
@@ -2157,9 +2247,48 @@ private class AudioRenderer(
         }
         val selection = mappedSelection()
         mappedChannel = selection.channel
-        val streamOverride = channelOverride(selection.channel)
-        actualLegacyStreamType = streamOverride.takeIf { it != 0 }
-        var attributes = audioAttributesFor(selection, streamOverride)
+        // Starlight: mirror native BT phone — USAGE_MEDIA + SvCarAudioManager tag (cp_phone).
+        // usb_phone_call never attaches on this ROM; MODE_IN_COMMUNICATION / STREAM_VOICE_CALL stay silent.
+        val starlightPhoneType = StarlightCarAudio.typeFor(format.audioType)
+        // Siri reply on media speakers; mic stays VOICE_RECOGNITION (stream=vr path was too quiet / wrong bus).
+        val starlightSiriOnMedia = StarlightCarAudio.playSpeechOnMedia(format.audioType)
+        // Other Ling OS builds still need stream 0 by name: usage VOICE_COMMUNICATION goes to a non-phone bus.
+        val phoneOnVoiceCall = mappedChannel == AudioChannel.PHONE &&
+            starlightPhoneType == null &&
+            Build.DEVICE == "spm8666p2_64_car"
+        val streamOverride = when {
+            starlightPhoneType != null -> 0
+            phoneOnVoiceCall -> AudioManager.STREAM_VOICE_CALL
+            // Attributes + cp_media tag (below); legacy stream index kept only for diagnostics/volume.
+            starlightSiriOnMedia -> 0
+            else -> channelOverride(selection.channel)
+        }
+        actualLegacyStreamType = when {
+            phoneOnVoiceCall -> AudioManager.STREAM_VOICE_CALL
+            starlightSiriOnMedia -> mediaChannel.takeIf { it != 0 } ?: AudioManager.STREAM_MUSIC
+            else -> streamOverride.takeIf { it != 0 }
+        }
+        var attributes = when {
+            starlightPhoneType != null -> {
+                // Same shape as SGMWBTPhone AudioFocusManager: media attrs, then setAttrCarAudioType.
+                StarlightCarAudio.tagAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                    starlightPhoneType,
+                )
+            }
+            // Siri reply: STREAM_MUSIC + cp_media so the amp/wheel stay on the media bus (not VR).
+            starlightSiriOnMedia -> StarlightCarAudio.tagAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(),
+                StarlightCarAudio.TYPE_CP_MEDIA,
+            )
+            else -> audioAttributesFor(selection, streamOverride)
+        }
         trackAttributes = attributes
         val plan = MediaAudioBuffer.plan(streamChannel() == AudioChannel.MEDIA,
             format.sampleRate, format.channels, minBuffer, mediaBufferMillis, callBufferMillis)
@@ -2167,9 +2296,15 @@ private class AudioRenderer(
         val built: AudioTrack
         var routeLabel: String
         diagnosticStage = "track-build"
-        if (streamOverride == 0) {
-            attributes = audioAttributesFor(selection)
-            routeLabel = "usage"
+        if (streamOverride == 0 && !phoneOnVoiceCall) {
+            if (starlightPhoneType == null && !starlightSiriOnMedia) {
+                attributes = audioAttributesFor(selection)
+            }
+            routeLabel = when {
+                starlightPhoneType != null -> "starlight=$starlightPhoneType"
+                starlightSiriOnMedia -> "starlight=${StarlightCarAudio.TYPE_CP_MEDIA}"
+                else -> "usage"
+            }
             built = AudioTrack.Builder()
                 .setAudioAttributes(attributes)
                 .setAudioFormat(pcmFormat(encoding, channelMask))
@@ -2202,6 +2337,8 @@ private class AudioRenderer(
             )
         }
         track = built
+        // Starlight never exposes usb_phone_call; binding it is a dead end.
+        if (phoneOnVoiceCall) bindPhoneBus(built)
         if (mappedChannel == AudioChannel.PHONE) {
             val listener = AudioRouting.OnRoutingChangedListener { routing -> checkCallRoute(routing.routedDevice) }
             if (runCatching { built.addOnRoutingChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess) {
@@ -2249,6 +2386,40 @@ private class AudioRenderer(
                 "streamOverride=$streamOverride " +
                 "focus=${if (audioFocusEnabled) "on" else "off"}",
         )
+        if (format.audioType == "telephony") reportCallRouteDiag(built, selection, streamOverride, routeLabel)
+    }
+
+    private fun reportCallRouteDiag(
+        track: AudioTrack,
+        selection: AudioChannelSelection,
+        streamOverride: Int,
+        routeLabel: String,
+    ) {
+        val manager = phoneAudio
+        val mode = manager?.mode
+        val voiceVol = manager?.runCatching {
+            getStreamVolume(AudioManager.STREAM_VOICE_CALL) to getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+        }?.getOrNull()
+        val musicVol = manager?.runCatching {
+            getStreamVolume(AudioManager.STREAM_MUSIC) to getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        }?.getOrNull()
+        val routed = runCatching { track.routedDevice }.getOrNull()
+        val preferred = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching { track.preferredDevice }.getOrNull()
+        } else null
+        val outputs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && manager != null) {
+            manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).joinToString(";") { "${it.type}:${it.address}" }
+        } else "n/a"
+        val line = "Audio: call-route-diag device=${Build.DEVICE} speakerphoneCall=$speakerphoneCall " +
+            "btSuspended=$callRouteDiagBtSuspended callMediaOutput=$callRouteDiagMediaOutput " +
+            "carPhoneAudio=$callRouteDiagCarPhoneAudio " +
+            "mapped=${selection.channel} streamOverride=$streamOverride route=$routeLabel " +
+            "legacyStream=$actualLegacyStreamType mode=$mode " +
+            "voiceVol=${voiceVol?.first}/${voiceVol?.second} musicVol=${musicVol?.first}/${musicVol?.second} " +
+            "preferred=${preferred?.type}:${preferred?.address} " +
+            "routed=${routed?.type}:${routed?.address} outputs=$outputs"
+        Log.i(TAG, line)
+        runCatching { report(line) }
     }
 
     private fun ambientPlayback(track: AudioTrack): Pair<Int, Boolean> =
@@ -2296,16 +2467,27 @@ private class AudioRenderer(
     private fun applyCallAttenuation() {
         if (format.audioType != "telephony") return
         val requestedDb = callAttenuationDb
-        if (requestedDb == 0 && appliedCallAttenuationDb == null) return
+        val starlightBoost = if (StarlightCarAudio.isStarlight()) StarlightCarAudio.CALL_SOFT_GAIN_DB else 0
+        if (requestedDb == 0 && starlightBoost == 0 && appliedCallAttenuationDb == null) return
         if (appliedCallAttenuationDb == requestedDb) return
         appliedCallAttenuationDb = requestedDb
-        runCatching { report("Audio: call attenuation=" + requestedDb + "dB channel=" + mappedChannel + " applied=true") }
+        val boostNote = if (starlightBoost != 0) " starlightBoost=+" + starlightBoost + "dB" else ""
+        runCatching {
+            report(
+                "Audio: call attenuation=" + requestedDb + "dB" + boostNote +
+                    " channel=" + mappedChannel + " applied=true",
+            )
+        }
     }
 
-    /** Lowers a call in the PCM itself, whichever output it plays on; other streams and 0 dB pass through untouched. */
+    /** Applies the call level in the PCM itself, whichever output it plays on; other streams pass through. */
     private fun attenuateCall(data: ByteArray, offset: Int, length: Int) {
         if (format.audioType != "telephony") return
-        NavigationAudioGain.scalePcm16(data, offset, length, callAttenuationDb)
+        var gain = NavigationAudioGain.linear(callAttenuationDb)
+        if (StarlightCarAudio.isStarlight()) {
+            gain *= NavigationAudioGain.linearUnclamped(StarlightCarAudio.CALL_SOFT_GAIN_DB)
+        }
+        NavigationAudioGain.scalePcm16ByLinear(data, offset, length, gain)
     }
 
     private fun audioAttributesFor(
@@ -2845,6 +3027,32 @@ private class AudioRenderer(
             val bufferedMillis = (pendingFrames * 1000L + format.sampleRate - 1L) / format.sampleRate
             NavigationPlayback.played(navigationPlaybackToken, actualLegacyStreamType, bufferedMillis, priorityVoice)
         }
+        enterStarlightNavVolume()
+    }
+
+    /**
+     * Starlight only: while this navigation renderer is playing, force OEM wheel volume onto the
+     * configured nav legacy stream. Phone sessions still win inside [StarlightCarAudio].
+     */
+    private fun enterStarlightNavVolume() {
+        if (starlightNavVolumeEntered || mappedChannel != AudioChannel.NAVIGATION) return
+        if (!StarlightCarAudio.isStarlight()) return
+        // Always STREAM_NAVIGATION (11): with navigationChannel=0 the track is usage-based and
+        // actualLegacyStreamType is null, so the old path never forced the wheel off MUSIC.
+        val stream = navigationChannel.takeIf { it != 0 } ?: StarlightCarAudio.STREAM_NAVIGATION
+        runCatching {
+            StarlightCarAudio.enterNavigation(volumeControlContext, stream)
+            starlightNavVolumeEntered = true
+        }.onFailure { error ->
+            Log.w(TAG, "Audio: starlight nav volume enter failed", error)
+        }
+    }
+
+    private fun leaveStarlightNavVolume() {
+        if (!starlightNavVolumeEntered) return
+        starlightNavVolumeEntered = false
+        runCatching { StarlightCarAudio.leaveNavigation(volumeControlContext) }
+            .onFailure { error -> Log.w(TAG, "Audio: starlight nav volume leave failed", error) }
     }
 
     private fun checkCallRoute(device: AudioDeviceInfo?) {
@@ -3036,6 +3244,7 @@ private class AudioRenderer(
     @Synchronized
     private fun release() {
         NavigationPlayback.close(navigationPlaybackToken)
+        leaveStarlightNavVolume()
         AmbientMusicController.closeRenderer(ambientRendererToken)
         abandonAudioFocus()
         val codec = codec

@@ -35,7 +35,7 @@ class StandaloneHudDemoActivity : Activity() {
                 val turn = if (elapsed < 8_000) 1 else 2
                 val distance = if (turn == 1) 500 else 800
                 val road = if (turn == 1) "Muscat Road" else "Sultan Qaboos Street"
-                transmit(BydStandalonePackets.guidance(if (turn == 1) 2 else 3, 0, distance, road)!!)
+                transmit(StandaloneHudPackets.guidance(if (turn == 1) 2 else 3, distance))
                 if (turn != lastTurn) Log.i(TAG, "APP_GUIDANCE uid=${Process.myUid()} turn=$turn distance=$distance")
                 lastTurn = turn
                 status.text = (if (turn == 1) "LEFT — 500 m" else "RIGHT — 800 m") + "\n" + road

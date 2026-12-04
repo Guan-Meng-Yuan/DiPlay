@@ -2,8 +2,7 @@ package com.shilapi.xcertplay
 
 import android.view.KeyEvent
 import com.shilapi.xcertplay.airplay.CarPlayMediaButton
-import com.shilapi.xcertplay.hud.BydNavigationOutputs
-import com.shilapi.xcertplay.hud.CarPlayCallCard
+import com.shilapi.xcertplay.orchestration.CarPlayCallTracker
 import com.shilapi.xcertplay.orchestration.CarPlayController
 
 /**
@@ -22,7 +21,7 @@ internal object StarlightWheelKey {
         keyCode: Int,
         action: Int,
         repeatCount: Int,
-        call: CarPlayCallCard?,
+        call: com.shilapi.xcertplay.orchestration.CarPlayCallCard?,
         hasSession: Boolean,
     ): Action {
         if (keyCode != KEYCODE_PHONE_VOICE || !hasSession) return Action.PASS
@@ -31,7 +30,7 @@ internal object StarlightWheelKey {
         if (repeatCount > 0) return Action.CONSUME
         return when {
             call == null -> Action.PLAY_PAUSE
-            call.phase == CarPlayCallCard.Phase.RINGING -> Action.ANSWER
+            call.phase == com.shilapi.xcertplay.orchestration.CarPlayCallCard.Phase.RINGING -> Action.ANSWER
             else -> Action.END
         }
     }
@@ -45,7 +44,7 @@ internal object StarlightWheelKey {
             keyCode = event.keyCode,
             action = event.action,
             repeatCount = event.repeatCount,
-            call = BydNavigationOutputs.carPlayCall(),
+            call = CarPlayCallTracker.current(),
             hasSession = controller?.activeAirPlaySessionToken() != null,
         )
         return when (action) {

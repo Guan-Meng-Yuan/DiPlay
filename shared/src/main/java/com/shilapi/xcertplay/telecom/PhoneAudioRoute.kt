@@ -3,7 +3,6 @@ package com.shilapi.xcertplay.telecom
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import com.shilapi.xcertplay.hud.BydOutputSettings
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -54,7 +53,7 @@ internal class PhoneAudioRouteController(
 ) {
     private val lock = Any()
     private val wanted = mutableSetOf<PhoneAudioReason>()
-    private var held = false // scheduler thread
+    @Volatile private var held = false
     private var cancelRelease: (() -> Unit)? = null // scheduler thread
     @Volatile private var failedAt = NEVER
 
@@ -66,8 +65,15 @@ internal class PhoneAudioRouteController(
     /** A setting changed: start or end the call to match. */
     fun settingsChanged() = evaluate()
 
-    /** True while the CarPlay call's echo is left to the car, so DiPlay's own canceller must stay out of it. */
+    /**
+     * True when the CarPlay setting wants the car to own call echo and Telecom has not recently refused.
+     * This can be true before Telecom is actually holding a call; use [isHolding] before skipping DiPlay's
+     * communication mode or preferred-device setup.
+     */
     fun carPlayCallsUseCarAudio(): Boolean = enabled(PhoneAudioReason.CARPLAY_CALL) && !failedRecently()
+
+    /** True only while the Telecom call that selects the car's phone audio state is up. */
+    fun isHolding(): Boolean = held && backend.isActive()
 
     private fun failedRecently(): Boolean = failedAt != NEVER && now() - failedAt < failureBackoffMillis
 
@@ -126,8 +132,7 @@ internal class PhoneAudioRouteController(
  * the car applies to a phone call, echo cancellation included, only runs in that state. A third-party call
  * played as media never reaches it, so the far end hears its own voice back. Any app may register a
  * self-managed call (the normal permission MANAGE_OWN_CALLS), so DiPlay holds one for as long as a call
- * needs the car's audio. Both uses are off by default, see [BydOutputSettings.phoneAudioRoute] and
- * [BydOutputSettings.phoneAudioRouteApps].
+ * needs the car's audio. Starlight builds keep this path off (no Telecom phone-audio state).
  */
 object PhoneAudioRoute {
     private const val TAG = "DiPlay-PhoneAudio"
@@ -207,18 +212,21 @@ object PhoneAudioRoute {
      */
     fun carPlayCallsUseCarAudio(): Boolean = controller?.carPlayCallsUseCarAudio() == true
 
+    /** True only while Telecom is actually holding the call that selects the car's phone audio state. */
+    fun isHoldingCarPhoneAudio(): Boolean = controller?.isHolding() == true
+
     /** DiPlay's own call microphone shows up in the recording list; it is not another app's call. */
     internal fun ownCarPlayCallActive(): Boolean = carPlayCallActive
 
-    private fun enabledFor(context: Context, reason: PhoneAudioReason): Boolean = when (reason) {
-        PhoneAudioReason.CARPLAY_CALL -> BydOutputSettings.phoneAudioRoute(context)
-        PhoneAudioReason.VOIP_APP -> BydOutputSettings.phoneAudioRouteApps(context)
+    private fun enabledFor(@Suppress("UNUSED_PARAMETER") context: Context, reason: PhoneAudioReason): Boolean = when (reason) {
+        PhoneAudioReason.CARPLAY_CALL -> false
+        PhoneAudioReason.VOIP_APP -> false
     }
 
     @Synchronized
     private fun syncWatcher(context: Context) {
         // The recording and playback callbacks the watcher relies on arrive with Android 8.
-        val wantWatcher = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && BydOutputSettings.phoneAudioRouteApps(context)
+        val wantWatcher = false
         if (wantWatcher && watcher == null) {
             watcher = VoipCallWatcher(context) { active -> voipApp(active) }.also { it.start() }
             Log.i(TAG, "watching for voice-over-IP calls in other apps")

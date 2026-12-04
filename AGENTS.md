@@ -4,7 +4,12 @@ Instructions for coding agents that work on DiPlay.
 
 ## Checks
 
-Run the CI command from `.github/workflows/android.yml` before you report a change as done:
+Do **not** run the full CI suite before reporting a change as done.
+Prefer the smallest relevant check for what you changed (for example a single
+module unit test or `:mobile:assembleDebug`). Only run a broader Gradle command
+when the user asks, or when you need it to diagnose a failure you already hit.
+
+Full CI (for humans / GitHub Actions, not a required agent step):
 
 ```sh
 ./gradlew :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest \

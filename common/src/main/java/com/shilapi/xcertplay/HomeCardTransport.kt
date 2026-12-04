@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay
 
-/** The home card's session is the one DiPlay opened with the saved connection choice, saved before it opens. */
+/** The home card's session is the one DiPlay opened; Starlight is USB wired only. */
 internal object HomeCardTransport {
-    fun wired(sessionRunning: Boolean, wirelessSelected: Boolean): Boolean = sessionRunning && !wirelessSelected
+    fun wired(sessionRunning: Boolean, @Suppress("UNUSED_PARAMETER") wirelessSelected: Boolean): Boolean =
+        sessionRunning
 }

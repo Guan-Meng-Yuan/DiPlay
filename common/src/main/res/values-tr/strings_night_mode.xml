@@ -10,6 +10,7 @@
     <string name="settings_switch_to_dark_appearance">Koyu görünüme geç</string>
     <string name="carplay_night_system">Android sistemini takip et</string>
     <string name="carplay_night_ambient">Ortam ışığını takip et</string>
+    <string name="carplay_night_headlights">Farlara göre</string>
     <string name="carplay_night_day">Her zaman gündüz</string>
     <string name="carplay_night_night">Her zaman gece</string>
     <string name="carplay_night_schedule">Zamanlanmış</string>

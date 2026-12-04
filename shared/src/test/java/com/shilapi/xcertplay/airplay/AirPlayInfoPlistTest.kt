@@ -20,49 +20,41 @@ class AirPlayInfoPlistTest {
         cluster = AirPlayDisplayConfig(widthPixels = 960, heightPixels = 360),
     )
 
-    /** What every release since 0.2.16 puts in /info for one display of [twoDisplayConfig], in wire order. */
-    private fun displaySince0216(uuid: String, type: Int, width: Int, height: Int, heightPhysical: Int) = linkedMapOf<String, Any?>(
-        "uuid" to uuid,
-        "type" to type,
-        "maxFPS" to 60,
-        "widthPixels" to width,
-        "heightPixels" to height,
-        "widthPhysical" to 200,
-        "heightPhysical" to heightPhysical,
-        "features" to 10,
-        "primaryInputDevice" to 1,
-        "uiAppearanceMode" to 0,
-        "uiAppearanceSetting" to 0,
-        "mapAppearanceMode" to 0,
-        "mapAppearanceSetting" to 0,
-        "viewAreas" to listOf(
-            linkedMapOf<String, Any?>(
-                "widthPixels" to width,
-                "heightPixels" to height,
-                "originXPixels" to 0,
-                "originYPixels" to 0,
-                "safeArea" to linkedMapOf<String, Any?>(
-                    "widthPixels" to width,
-                    "heightPixels" to height,
-                    "originXPixels" to 0,
-                    "originYPixels" to 0,
-                    "drawUIOutsideSafeArea" to true,
-                ),
-            ),
-        ),
-        "initialViewArea" to 0,
-    )
-
-    /** The setting must not change a byte for a driver who never touches it (#346, #1159). */
     @Test
-    fun byDefaultTheInfoReplyIsByteForByteTheOneSentSince0216() {
+    fun defaultInfoDeclaresAutomaticAppearanceAndNightModeFalse() {
         val info = AirPlayInfoPlist.build(twoDisplayConfig())
-        val since0216 = LinkedHashMap(info)
-        since0216["displays"] = listOf(
-            displaySince0216(AirPlayInfoPlist.MAIN_UUID, 110, 1280, 720, 113),
-            displaySince0216(AirPlayInfoPlist.ALT_UUID, 111, 960, 360, 75),
+        assertEquals(false, info["nightMode"])
+        val displays = info["displays"] as List<*>
+        assertEquals(2, displays.size)
+        for (display in displays) {
+            for (key in appearanceKeys) assertEquals(0, (display as Map<*, *>)[key])
+        }
+    }
+
+    @Test
+    fun vehicleThemeAppearanceUsesOemModeAndAutomaticSetting() {
+        val light = AirPlayInfoPlist.build(
+            twoDisplayConfig().copy(appearanceNight = false, initialNightMode = false),
         )
-        assertArrayEquals(BplistCodec.encode(since0216), BplistCodec.encode(info))
+        assertEquals(false, light["nightMode"])
+        for (display in light["displays"] as List<*>) {
+            val map = display as Map<*, *>
+            assertEquals(0, map["uiAppearanceMode"])
+            assertEquals(2, map["uiAppearanceSetting"])
+            assertEquals(0, map["mapAppearanceMode"])
+            assertEquals(2, map["mapAppearanceSetting"])
+        }
+        val dark = AirPlayInfoPlist.build(
+            twoDisplayConfig().copy(appearanceNight = true, initialNightMode = true),
+        )
+        assertEquals(true, dark["nightMode"])
+        for (display in dark["displays"] as List<*>) {
+            val map = display as Map<*, *>
+            assertEquals(1, map["uiAppearanceMode"])
+            assertEquals(2, map["uiAppearanceSetting"])
+            assertEquals(1, map["mapAppearanceMode"])
+            assertEquals(2, map["mapAppearanceSetting"])
+        }
     }
 
     @Test

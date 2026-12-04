@@ -29,11 +29,16 @@ object AirPlayInfoPlist {
         if (config.disableAudioOutput) CARPLAY_FEATURES_NO_AUDIO else CARPLAY_FEATURES
 
     fun build(config: AirPlayConfig): Map<String, Any?> {
+        val appearance = when {
+            config.appearanceNight != null -> AppearanceDeclaration.VehicleTheme(config.appearanceNight)
+            config.declareAutomaticAppearance -> AppearanceDeclaration.LegacyAutomaticZeros
+            else -> AppearanceDeclaration.Omit
+        }
         val displays = arrayListOf<Any?>(
-            displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID, config.declareAutomaticAppearance),
+            displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID, appearance),
         )
         config.cluster?.let {
-            displays.add(displayEntry(it, STREAM_TYPE_ALT_SCREEN, ALT_UUID, config.declareAutomaticAppearance))
+            displays.add(displayEntry(it, STREAM_TYPE_ALT_SCREEN, ALT_UUID, appearance))
         }
 
         val info = linkedMapOf<String, Any?>(
@@ -46,6 +51,7 @@ object AirPlayInfoPlist {
             "bluetoothIDs" to listOf(config.btMac),
             "name" to config.deviceName,
             "rightHandDrive" to config.rightHandDrive,
+            "nightMode" to config.initialNightMode,
             "keepAliveLowPower" to false,
             "keepAliveSendStatsAsBody" to false,
             "modes" to modes(),
@@ -195,15 +201,21 @@ object AirPlayInfoPlist {
         ),
     )
 
-    /** The appearance keys [AirPlayConfig.declareAutomaticAppearance] adds to each display; 0 means automatic. */
-    private val AUTOMATIC_APPEARANCE_KEYS =
-        listOf("uiAppearanceMode", "uiAppearanceSetting", "mapAppearanceMode", "mapAppearanceSetting")
+    /**
+     * How `/info` declares appearance on each display.
+     * [VehicleTheme] matches OEM captures (Audi MIB3): Mode 0/1 = light/dark, Setting 2 = Automatic.
+     */
+    private sealed class AppearanceDeclaration {
+        data object Omit : AppearanceDeclaration()
+        data object LegacyAutomaticZeros : AppearanceDeclaration()
+        data class VehicleTheme(val night: Boolean) : AppearanceDeclaration()
+    }
 
     private fun displayEntry(
         display: AirPlayDisplayConfig,
         type: Int,
         uuid: String,
-        declareAutomaticAppearance: Boolean,
+        appearance: AppearanceDeclaration,
     ): Map<String, Any?> {
         val widthPhysical = AirPlayDisplaySettings.sanitizeReportedPhysicalMm(
             display.widthPhysicalMm ?: AirPlayDisplaySettings.DEFAULT_WIDTH_PHYSICAL_MM,
@@ -227,9 +239,23 @@ object AirPlayInfoPlist {
             "features" to (display.features ?: (DISPLAY_FEATURE_HIGH_FIDELITY_TOUCH or DISPLAY_FEATURE_KNOBS)),
             "primaryInputDevice" to display.primaryInputDevice,
         )
-        // On by default since #346; a driver can turn it off for cars where CarPlay ignores setNightMode while they
-        // are declared (#1159).
-        if (declareAutomaticAppearance) AUTOMATIC_APPEARANCE_KEYS.forEach { entry[it] = 0 }
+        when (appearance) {
+            AppearanceDeclaration.Omit -> Unit
+            AppearanceDeclaration.LegacyAutomaticZeros -> {
+                entry["uiAppearanceMode"] = 0
+                entry["uiAppearanceSetting"] = 0
+                entry["mapAppearanceMode"] = 0
+                entry["mapAppearanceSetting"] = 0
+            }
+            is AppearanceDeclaration.VehicleTheme -> {
+                // Mode: 0 = light/day, 1 = dark/night. Setting: 2 = Automatic (follow Mode).
+                val mode = if (appearance.night) 1 else 0
+                entry["uiAppearanceMode"] = mode
+                entry["uiAppearanceSetting"] = 2
+                entry["mapAppearanceMode"] = mode
+                entry["mapAppearanceSetting"] = 2
+            }
+        }
 
         // Several areas let the car move CarPlay between them (another dock edge, the head unit's split
         // screen) with updateViewArea, without reconnecting.

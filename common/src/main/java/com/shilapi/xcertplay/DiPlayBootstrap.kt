@@ -1,11 +1,41 @@
 package com.shilapi.xcertplay
 
 import android.content.Context
+import android.provider.Settings
+import com.shilapi.xcertplay.adb.AdbKeys
+import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.airplay.AirPlayIdentity
 import com.shilapi.xcertplay.mfi.LocalMfiAuthenticationClient
 import com.shilapi.xcertplay.orchestration.MfiTarget
 import java.io.File
 import java.security.MessageDigest
+
+internal enum class DiPlayAdbPermission(val appOp: String) {
+    BOOT_LAUNCH("SYSTEM_ALERT_WINDOW");
+
+    fun granted(context: Context): Boolean = when (this) {
+        BOOT_LAUNCH -> Settings.canDrawOverlays(context)
+    }
+}
+
+internal object DiPlayAdbGrant {
+    fun check(context: Context, adb: LocalAdb = LocalAdb(AdbKeys.load(context))): LocalAdb.Access =
+        adb.use { it.connect(mayAsk = false) }
+
+    fun grant(context: Context, permissions: List<DiPlayAdbPermission>, adb: LocalAdb = LocalAdb(AdbKeys.load(context))): LocalAdb.Access =
+        adb.use {
+            val access = it.connect(mayAsk = true)
+            if (access == LocalAdb.Access.READY) {
+                for (permission in permissions) {
+                    if (!permission.granted(context)) {
+                        it.shell("appops set ${context.packageName} ${permission.appOp} allow")
+                    }
+                    if (!permission.granted(context)) break
+                }
+            }
+            access
+        }
+}
 
 /** Installs the private beta's experimental identity. It has no remote fallback. */
 internal object DiPlayBootstrap {
@@ -49,16 +79,10 @@ internal object DiPlayBootstrap {
 }
 
 internal enum class DefaultConnectionMode(val key: String) {
-    LAST_USED("last_used"), WIRELESS("wireless"), USB("usb");
-
-    fun wireless(lastUsedWireless: Boolean): Boolean = when (this) {
-        LAST_USED -> lastUsedWireless
-        WIRELESS -> true
-        USB -> false
-    }
+    USB("usb");
 
     companion object {
-        fun fromKey(key: String?): DefaultConnectionMode = entries.firstOrNull { it.key == key } ?: LAST_USED
+        fun fromKey(@Suppress("UNUSED_PARAMETER") key: String?): DefaultConnectionMode = USB
     }
 }
 
@@ -69,20 +93,18 @@ internal object DiPlayPreferences {
     fun savePhone(context: Context, address: String, name: String) {
         prefs(context).edit().putString("phone_address", address).putString("phone_name", name).apply()
     }
-    fun defaultConnectionMode(context: Context) =
-        DefaultConnectionMode.fromKey(prefs(context).getString("default_connection_mode", null))
-    fun saveDefaultConnectionMode(context: Context, mode: DefaultConnectionMode) {
-        prefs(context).edit().putString("default_connection_mode", mode.key).apply()
+    fun defaultConnectionMode(@Suppress("UNUSED_PARAMETER") context: Context) = DefaultConnectionMode.USB
+    fun saveDefaultConnectionMode(@Suppress("UNUSED_PARAMETER") context: Context, @Suppress("UNUSED_PARAMETER") mode: DefaultConnectionMode) {
+        prefs(context).edit().putString("default_connection_mode", DefaultConnectionMode.USB.key).apply()
     }
-    fun autoConnectWireless(context: Context) =
-        defaultConnectionMode(context).wireless(AirPlayPersistence.loadWirelessEnabled(context))
+    fun autoConnectWireless(@Suppress("UNUSED_PARAMETER") context: Context) = false
     fun autoConnect(context: Context) = prefs(context).getBoolean("auto_connect", false)
     fun saveAutoConnect(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("auto_connect", value).apply()
     }
-    fun connectOnPhoneBluetooth(context: Context) = prefs(context).getBoolean("connect_on_phone_bluetooth", false)
-    fun saveConnectOnPhoneBluetooth(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean("connect_on_phone_bluetooth", value).apply()
+    fun connectOnPhoneBluetooth(@Suppress("UNUSED_PARAMETER") context: Context) = false
+    fun saveConnectOnPhoneBluetooth(context: Context, @Suppress("UNUSED_PARAMETER") value: Boolean) {
+        prefs(context).edit().putBoolean("connect_on_phone_bluetooth", false).apply()
     }
     /** Ask which iPhone to connect when several are paired. Off by default. */
     fun askWhichIphone(context: Context) = prefs(context).getBoolean("ask_which_iphone", false)

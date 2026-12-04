@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -19,11 +20,9 @@ import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.telecom.PhoneAudioRoute
 import com.shilapi.xcertplay.airplay.AirPlayKnobState
 import com.shilapi.xcertplay.airplay.CarPlayMediaButton
-import com.shilapi.xcertplay.glance.CarPlayGlance
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.media.NavigationPlayback
-import com.shilapi.xcertplay.hud.BydNavigationOutputs
-import com.shilapi.xcertplay.hud.BydOutputSettings
+import com.shilapi.xcertplay.orchestration.CarPlayCallTracker
 
 /**
  * Optional: steering-wheel keys zoom CarPlay's dashboard map and work as a CarPlay joystick. BYD's window
@@ -34,10 +33,10 @@ import com.shilapi.xcertplay.hud.BydOutputSettings
  * to map zoom until it is pressed again, or, in the timed behaviour, until a few seconds after the last
  * zoom. With the joystick setting on, the joystick key (BYD's media key by default) turns the joystick on
  * and off; while it is on the keys drive CarPlay's main screen as a car's rotary knob would (see
- * [WheelJoystick]). A call always keeps the keys for the call. During a CarPlay call the call key answers on
- * the iPhone (see [CarPlayCallKeys]), and with a CarPlay session DiLink 3's CarPlay voice keys open Siri.
- * With the Siri key setting on, a key the user assigns opens Siri while CarPlay is connected.
- * Every other key passes on unchanged. On
+ * [WheelJoystick]). During a CarPlay call the call key answers on the iPhone (see [CarPlayCallKeys]), and with a
+ * CarPlay session DiLink 3's CarPlay voice keys open Siri. Volume keys change the phone stream while a call is
+ * on that bus; a media-output call leaves them with the head unit. With the Siri key setting on, a key the user
+ * assigns opens Siri while CarPlay is connected. Every other key passes on unchanged. On
  * the Tang the console's volume sends the same codes as the wheel's, so it zooms and moves too.
  */
 class WheelKeyService : AccessibilityService() {
@@ -77,7 +76,7 @@ class WheelKeyService : AccessibilityService() {
     internal var mapRoute: () -> Any? = { CarPlayBackgroundSession.snapshot()?.controller?.dashboardMapRoute() }
     internal var session: () -> Any? = { CarPlayBackgroundSession.snapshot()?.controller?.activeAirPlaySessionToken() }
     internal var knob: (AirPlayKnobState) -> Boolean = { CarPlayBackgroundSession.snapshot()?.controller?.sendKnob(it) == true }
-    internal var routeActive: () -> Boolean = { CarPlayGlance.snapshot().maneuverType != null }
+    internal var routeActive: () -> Boolean = { false }
     internal var requestSiri: () -> Boolean = { CarPlayBackgroundSession.snapshot()?.controller?.requestSiri() == true }
 
     // With the auto-off setting the joystick ends a while after the last press and when a route starts,
@@ -182,9 +181,11 @@ class WheelKeyService : AccessibilityService() {
             val text = WheelKeyLog.writesText(event.keyCode) || runCatching { event.isPrintingKey }.getOrDefault(true)
             val detail = when {
                 text -> null
-                navigationKeys.owns(event.keyCode, event.deviceId, event.downTime) -> "navigation volume"
+                navigationKeys.owns(event.keyCode, event.deviceId, event.downTime) ->
+                    if (inCall(this)) "call volume" else "navigation volume"
                 !kept && NavigationWheelKeyPolicy.volumeStep(event.keyCode) != null -> navigationGate().let {
-                    "navigation volume not used: ${it.closedBy ?: "stream ${it.stream} did not take the change"}"
+                    val kind = if (inCall(this)) "call volume" else "navigation volume"
+                    "$kind not used: ${it.closedBy ?: "stream ${it.stream} did not take the change"}"
                 }
                 else -> null
             }
@@ -211,18 +212,6 @@ class WheelKeyService : AccessibilityService() {
         if (navigationKeys.owns(event.keyCode, event.deviceId, event.downTime)) return navigationKey(event)
         if (CarPlayCallKeys.onKey(this, event.keyCode, down)) return true
         val key = WheelKey.of(event)
-        if (BydOutputSettings.carPlayCallControls(this) &&
-            CarPlayMediaButton.opensSiriWhileCarPlay(event.keyCode) &&
-            !(WheelZoomSettings.siriDoublePress(this) && WheelZoomSettings.isSiriKey(this, key)) &&
-            session() != null) {
-            if (!down) {
-                val shortPressIgnored = WheelZoomSettings.siriLongPressOnly(this) && CarPlayMediaButton.isShortVoiceKey(event.keyCode)
-                val sent = !shortPressIgnored && VoiceKeyPair.shared.allowCarPlayKey(event.eventTime) &&
-                    CarPlayBackgroundSession.snapshot()?.controller?.requestSiri() == true
-                note("CarPlay voice key ${event.keyCode}: Siri sent=$sent")
-            }
-            return true
-        }
         refreshEligibility()
         val calling = inCall(this)
         if (calling) clearLearning()
@@ -334,9 +323,13 @@ class WheelKeyService : AccessibilityService() {
 
     /** The stream the volume keys may change now, or the first reason they stay with the head unit. */
     private fun navigationGate(): NavigationGate {
-        if (!NavigationWheelSettings.enabled(this)) return NavigationGate("its setting is off")
         if (running !== this) return NavigationGate("the service is not bound")
-        if (inCall(this)) return NavigationGate("a call is active")
+        // Calls own the volume keys when audio is on the phone bus; media-output calls stay with the car.
+        if (inCall(this)) {
+            return if (callUsesPhoneVolume(this)) NavigationGate(null, AudioManager.STREAM_VOICE_CALL)
+            else NavigationGate("call uses media volume")
+        }
+        if (!NavigationWheelSettings.enabled(this)) return NavigationGate("its setting is off")
         if (session() == null) return NavigationGate("no CarPlay session")
         val playback = navigationPlayback()
         if (!playback.active) return NavigationGate("no guidance is speaking")
@@ -350,6 +343,8 @@ class WheelKeyService : AccessibilityService() {
     private fun adjustNavigation(delta: Int): Boolean {
         val stream = navigationStream() ?: return false
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        val calling = inCall(this)
+        val label = if (calling) "call volume" else "navigation volume"
         return try {
             val minimum = navigationWheelMinimum(stream, android.os.Build.VERSION.SDK_INT) {
                 if (android.os.Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(it) else 0
@@ -362,8 +357,8 @@ class WheelKeyService : AccessibilityService() {
             // Failed/unsupported writes leave the initial press with the head unit.
             audio.getStreamVolume(stream) == target
         } catch (error: Exception) {
-            Log.w(TAG, "navigation volume unavailable for stream $stream", error)
-            WheelKeyLog.note("navigation volume unavailable for stream $stream: ${error.javaClass.simpleName}")
+            Log.w(TAG, "$label unavailable for stream $stream", error)
+            WheelKeyLog.note("$label unavailable for stream $stream: ${error.javaClass.simpleName}")
             false
         }
     }
@@ -450,7 +445,6 @@ class WheelKeyService : AccessibilityService() {
             if (on) Toast.makeText(this, "$text\n${getString(R.string.wheel_joystick_hint)}", Toast.LENGTH_LONG).show()
             else Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
         }
-        BydNavigationOutputs.dashboardNote(text)
     }
 
     private fun clearLearning(notify: Boolean = true) {
@@ -494,11 +488,6 @@ class WheelKeyService : AccessibilityService() {
         note("zoom mode ${if (zoomOn) "on" else "off"}")
         handler.post {
             Toast.makeText(this, if (zoomOn) R.string.wheel_zoom_mode_on else R.string.wheel_zoom_mode_off, Toast.LENGTH_SHORT).show()
-        }
-        if (zoomOn) {
-            BydNavigationOutputs.dashboardNote("🔍 ${getString(R.string.wheel_zoom_note_zoom)}", ZOOM_NOTE_SOURCE)
-        } else {
-            BydNavigationOutputs.dashboardNote("🔊 ${getString(R.string.wheel_zoom_note_volume)}")
         }
     }
 
@@ -658,8 +647,7 @@ class WheelKeyService : AccessibilityService() {
          * watcher for other apps' calls, which runs only while something keeps DiPlay alive.
          */
         internal fun wanted(context: Context): Boolean = WheelZoomSettings.anyEnabled(context) ||
-            BydOutputSettings.carPlayCallControls(context) || NavigationWheelSettings.restoreAllowed(context) ||
-            BydOutputSettings.phoneAudioRouteApps(context)
+            NavigationWheelSettings.restoreAllowed(context)
 
         /**
          * Android takes the service off the allowed list when the app is force-stopped (BYD's system does
@@ -774,8 +762,31 @@ private fun note(message: String) {
 // CarPlay's iAP2 call state can be active even when the head unit leaves Android's mode normal.
 // Native Bluetooth calls also use a call/communication audio mode.
 internal fun inCall(context: Context): Boolean =
-    BydNavigationOutputs.carPlayCall() != null ||
+    CarPlayCallTracker.current() != null ||
         (context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
+
+/**
+ * True when a call's sound is on the phone bus, so the wheel should change [AudioManager.STREAM_VOICE_CALL].
+ * Mirrors [com.shilapi.xcertplay.media.AndroidMediaSink] callPlaysAsMedia: car phone audio wins; on Starlight,
+ * pausing Bluetooth must not remap the call (or its volume) to media; elsewhere BT pause still does.
+ */
+internal fun callUsesPhoneVolume(
+    mediaOutput: Boolean,
+    carPhoneAudio: Boolean,
+    bluetoothPausedByUs: Boolean,
+    bluetoothPauseRemapsCallToMedia: Boolean = true,
+): Boolean {
+    if (carPhoneAudio) return true
+    if (bluetoothPauseRemapsCallToMedia && bluetoothPausedByUs) return false
+    return !mediaOutput
+}
+
+internal fun callUsesPhoneVolume(context: Context): Boolean = callUsesPhoneVolume(
+    mediaOutput = AirPlayPersistence.loadCallMediaOutput(context),
+    carPhoneAudio = PhoneAudioRoute.carPlayCallsUseCarAudio(),
+    bluetoothPausedByUs = false,
+    bluetoothPauseRemapsCallToMedia = Build.DEVICE != "spm8666p2_64_car",
+)
 
 /** Use the input-device ID for a held press; saved assignments still use the stable device name. */
 private data class PhysicalWheelKey(val device: Int, val code: Int, val scan: Int)

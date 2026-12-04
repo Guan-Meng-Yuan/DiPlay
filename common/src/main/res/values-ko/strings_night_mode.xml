@@ -10,6 +10,7 @@
     <string name="settings_switch_to_dark_appearance">어두운 모양으로 전환</string>
     <string name="carplay_night_system">Android 시스템 설정 따르기</string>
     <string name="carplay_night_ambient">주변 밝기 따르기</string>
+    <string name="carplay_night_headlights">전조등 따라가기</string>
     <string name="carplay_night_day">항상 주간</string>
     <string name="carplay_night_night">항상 야간</string>
     <string name="carplay_night_schedule">예약</string>

@@ -26,7 +26,8 @@ internal object LegacyAudioFallback {
      * arbitrary channel numbers are not valid AudioAttributes legacy stream types.
      */
     fun attributes(streamType: Int): AudioAttributes? {
-        if (streamType !in AudioManager.STREAM_SYSTEM..AudioManager.STREAM_ACCESSIBILITY) return null
+        // STREAM_VOICE_CALL (0) is a valid legacy stream; the old lower bound started at STREAM_SYSTEM.
+        if (streamType !in AudioManager.STREAM_VOICE_CALL..AudioManager.STREAM_ACCESSIBILITY) return null
         return try {
             AudioAttributes.Builder().setLegacyStreamType(streamType).build()
         } catch (error: Exception) {

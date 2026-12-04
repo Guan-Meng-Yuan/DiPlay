@@ -30,6 +30,7 @@ class WheelKeyServiceReportTest {
         service = Robolectric.buildService(WheelKeyService::class.java).create().get()
         service.getSharedPreferences("diplay_navigation_wheel", Context.MODE_PRIVATE).edit().clear().commit()
         service.getSharedPreferences("diplay_wheel_map_zoom", Context.MODE_PRIVATE).edit().clear().commit()
+        AirPlayPersistence.saveCallMediaOutput(service, false)
         service.javaClass.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(service)
         audio = service.getSystemService(AudioManager::class.java)
         audio.mode = AudioManager.MODE_NORMAL
@@ -98,22 +99,29 @@ class WheelKeyServiceReportTest {
     }
 
     @Test fun aVolumeKeySaysWhyNavigationVolumeLeftItToTheHeadUnit() {
-        fun left(reason: String) {
+        fun left(reason: String, kind: String = "navigation volume") {
             assertFalse(reason, press(KeyEvent.KEYCODE_VOLUME_UP))
-            assertEquals("key 24/0 device 7 left to the head unit: navigation volume not used: $reason",
+            assertEquals("key 24/0 device 7 left to the head unit: $kind not used: $reason",
                 entries().last().substringBefore(" x"))
         }
         var playback = NavigationPlaybackSnapshot(false, null)
         service.navigationPlayback = { playback }
         audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 2, 0)
+        shadowOf(audio).setStreamMaxVolume(15)
+        audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, 3, 0)
         left("its setting is off")
         NavigationWheelSettings.setEnabled(service, true)
         left("no CarPlay session")
-        // The first reason that applies is the one reported: a call comes before a missing session.
+        // A phone-bus call owns volume before the navigation checks; a media-output call leaves it.
         audio.mode = AudioManager.MODE_IN_CALL
-        left("a call is active")
+        assertTrue(press(KeyEvent.KEYCODE_VOLUME_UP))
+        assertEquals("key 24/0 device 7 kept: call volume", entries().last())
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL))
+        AirPlayPersistence.saveCallMediaOutput(service, true)
+        left("call uses media volume", kind = "call volume")
         service.session = { "phone" }
-        left("a call is active")
+        left("call uses media volume", kind = "call volume")
+        AirPlayPersistence.saveCallMediaOutput(service, false)
         audio.mode = AudioManager.MODE_NORMAL
         left("no guidance is speaking")
         playback = NavigationPlaybackSnapshot(true, AudioManager.STREAM_NOTIFICATION, priorityVoiceActive = true)
@@ -131,11 +139,10 @@ class WheelKeyServiceReportTest {
         assertEquals("key 24/0 device 7 kept: navigation volume", entries().last())
         // The press and its one repeat each moved the navigation volume a step.
         assertEquals(4, audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION))
-        assertTrue(report().first(), report().first().contains(" presses=10 kept=1 leftToHeadUnit=9 "))
-        // One entry for each different outcome (the two presses during the call share one), and the
-        // redactor dropped none of them.
-        assertEquals(1 + 9, entries().size)
-        assertTrue(entries()[3], entries()[3].startsWith("key 24/0 device 7 left to the head unit: navigation volume not used: a call is active x2, last "))
+        assertTrue(report().first(), report().first().contains(" presses=11 kept=2 leftToHeadUnit=9 "))
+        // One entry for each different outcome (the two media-output call presses share one).
+        assertEquals(1 + 10, entries().size)
+        assertTrue(entries()[4], entries()[4].startsWith("key 24/0 device 7 left to the head unit: call volume not used: call uses media volume x2, last "))
     }
 
     @Test fun typedTextIsCountedAndItsKeysAreNotInTheReport() {

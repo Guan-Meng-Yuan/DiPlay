@@ -17,8 +17,13 @@ class WiredStartAgainTest {
     }
 
     @Test fun anIphoneThatStaysSilentOnTheOpenedLinkIsAskedAgain() {
-        assertEquals(StartAgain.WAIT, decide(now = 21 * second, opened = 20 * second))
-        assertEquals(StartAgain.SEND, decide(now = 22 * second, opened = 20 * second))
+        assertEquals(StartAgain.WAIT, decide(now = 20 * second + 500_000_000L, opened = 20 * second, sent = 19 * second))
+        assertEquals(StartAgain.SEND, decide(now = 21 * second, opened = 20 * second, sent = 19 * second))
+    }
+
+    @Test fun aLateNcmOpenIsAskedAgainImmediately() {
+        // NCM NAKed for >3 s after start-session; first AirPlay try is over — resend at once.
+        assertEquals(StartAgain.SEND, decide(now = 20 * second, opened = 20 * second, sent = 16 * second))
     }
 
     @Test fun anIphoneThatConnectsAfterTheLinkOpensIsLeftAlone() {

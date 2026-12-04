@@ -8,7 +8,8 @@ enum class CarPlayNightMode(val key: String) {
     AMBIENT("ambient"),
     DAY("day"),
     NIGHT("night"),
-    SCHEDULE("schedule");
+    SCHEDULE("schedule"),
+    HEADLIGHTS("headlights");
 
     companion object {
         fun fromKey(key: String?): CarPlayNightMode = entries.firstOrNull { it.key == key } ?: SYSTEM
@@ -50,6 +51,7 @@ internal class CarPlayNightModeController(
     initialNight: Boolean,
     private val onNightChanged: (Boolean) -> Unit,
     private val timeSource: NightTimeSource = SystemNightTimeSource,
+    private val headlights: HeadlightSource = HeadlightSource.NONE,
 ) {
     interface LightSource {
         val available: Boolean
@@ -62,6 +64,20 @@ internal class CarPlayNightModeController(
         fun remove(task: Runnable)
     }
 
+    interface HeadlightSource {
+        fun current(): Boolean?
+        fun start(onNight: (Boolean) -> Unit): Boolean
+        fun stop()
+
+        companion object {
+            val NONE: HeadlightSource = object : HeadlightSource {
+                override fun current(): Boolean? = null
+                override fun start(onNight: (Boolean) -> Unit) = false
+                override fun stop() = Unit
+            }
+        }
+    }
+
     var night: Boolean = initialNight
         private set
     private var mode = CarPlayNightMode.SYSTEM
@@ -71,6 +87,7 @@ internal class CarPlayNightModeController(
     private var schedule = CarPlayNightSchedule()
     private var resumed = false
     private var listening = false
+    private var headlightListening = false
     private var pending: Boolean? = null
     private val transition = Runnable {
         val target = pending
@@ -117,7 +134,12 @@ internal class CarPlayNightModeController(
         systemNight = night
         val ambientFallback = mode == CarPlayNightMode.AMBIENT &&
             (!light.available || (resumed && !listening))
-        if (mode == CarPlayNightMode.SYSTEM || ambientFallback) applyNight(night)
+        // HEADLIGHTS: Starlight also mirrors VHAL into UiModeManager, so configuration
+        // callbacks are a reliable backup when the property listener is late.
+        if (mode == CarPlayNightMode.SYSTEM || mode == CarPlayNightMode.HEADLIGHTS ||
+            ambientFallback) {
+            applyNight(night)
+        }
     }
 
     private fun applyMode() {
@@ -126,6 +148,7 @@ internal class CarPlayNightModeController(
             CarPlayNightMode.DAY -> applyNight(false)
             CarPlayNightMode.NIGHT -> applyNight(true)
             CarPlayNightMode.SCHEDULE -> applySchedule()
+            CarPlayNightMode.HEADLIGHTS -> applyHeadlights()
             CarPlayNightMode.AMBIENT -> {
                 if (!light.available) {
                     applyNight(systemNight)
@@ -158,9 +181,20 @@ internal class CarPlayNightModeController(
         }
     }
 
+    private fun applyHeadlights() {
+        applyNight(headlights.current() ?: systemNight)
+        if (resumed && !headlightListening) {
+            headlightListening = headlights.start { target ->
+                if (resumed && mode == CarPlayNightMode.HEADLIGHTS) applyNight(target)
+            }
+        }
+    }
+
     private fun stopListening() {
         if (listening) light.stop()
         listening = false
+        if (headlightListening) headlights.stop()
+        headlightListening = false
         cancelPending()
         scheduler.remove(scheduleTick)
     }

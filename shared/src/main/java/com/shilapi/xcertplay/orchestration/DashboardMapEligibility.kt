@@ -1,10 +1,12 @@
 package com.shilapi.xcertplay.orchestration
 
-import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
-
-/** A negotiated alt stream alone does not mean that the driver can see a map on the dashboard. */
+/** Starlight has no instrument-cluster CarPlay map output. */
 internal object DashboardMapEligibility {
-    fun permits(initialUrl: String?, physicalOutputVisible: Boolean, stream: Int, uiShown: Boolean, closed: Boolean): Boolean =
-        !closed && physicalOutputVisible && stream > 0 && uiShown &&
-            (initialUrl == CarPlayClusterDisplay.MAP_URL || initialUrl == CarPlayClusterDisplay.Content.INSTRUMENTS.url)
+    fun permits(
+        @Suppress("UNUSED_PARAMETER") initialUrl: String?,
+        @Suppress("UNUSED_PARAMETER") physicalOutputVisible: Boolean,
+        @Suppress("UNUSED_PARAMETER") stream: Int,
+        @Suppress("UNUSED_PARAMETER") uiShown: Boolean,
+        @Suppress("UNUSED_PARAMETER") closed: Boolean,
+    ): Boolean = false
 }

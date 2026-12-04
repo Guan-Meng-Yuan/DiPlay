@@ -25,4 +25,15 @@ class TelephonyMicrophoneSourceTest {
         assertEquals(MediaRecorder.AudioSource.VOICE_COMMUNICATION, source(speakerphone = false, carPhoneState = true, geely = true))
         assertEquals(MediaRecorder.AudioSource.MIC, source(speakerphone = true, carPhoneState = true, geely = true))
     }
+
+    @Test fun starlightCallsUseVoiceRecognitionForTheDriverUplink() {
+        assertEquals(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            telephonyMicrophoneSource(speakerphoneCall = false, carPhoneState = false, starlight = true),
+        )
+        assertEquals(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            telephonyMicrophoneSource(speakerphoneCall = true, carPhoneState = false, starlight = true),
+        )
+    }
 }

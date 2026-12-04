@@ -74,6 +74,30 @@ class LauncherIntentTest {
         assertEquals(0, stops)
     }
 
+    @Test fun oemIconWithoutLauncherCategoryStillReturnsToCarPlay() {
+        // Wuling sidebar / pinned icon often starts the activity by component only.
+        controller = Robolectric.buildActivity(
+            DiPlayActivity::class.java,
+            Intent(RuntimeEnvironment.getApplication(), DiPlayActivity::class.java),
+        ).create()
+        val activity = controller!!.get()
+        assertTrue(activity.isFinishing)
+        assertEquals(CarPlayHostActivity::class.java.name,
+            shadowOf(activity).nextStartedActivity?.component?.className)
+        assertEquals(0, stops)
+    }
+
+    @Test fun pageExtraFromCarPlayKeepsDiPlayInsteadOfReturningToProjection() {
+        controller = Robolectric.buildActivity(
+            DiPlayActivity::class.java,
+            Intent().putExtra("page", "home"),
+        ).create()
+        val activity = controller!!.get()
+        assertFalse(activity.isFinishing)
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(0, stops)
+    }
+
     @Test fun launcherDeliveredToExistingSettingsOpensProjectionAndClearsReturnNavigation() {
         controller = Robolectric.buildActivity(DiPlayActivity::class.java,
             Intent().putExtra("page", "settings")).create()

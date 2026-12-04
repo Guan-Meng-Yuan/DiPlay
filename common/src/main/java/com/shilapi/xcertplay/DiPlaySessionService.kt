@@ -17,6 +17,7 @@ import com.shilapi.xcertplay.host.R
 class DiPlaySessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        StarlightHeadlights.ensure(this)
         if (intent?.action == ACTION_STOP) {
             CarPlayBackgroundSession.stop()
             stopSelf()
@@ -35,7 +36,7 @@ class DiPlaySessionService : Service() {
         val stop = PendingIntent.getService(this, 1, Intent(this, DiPlaySessionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = builder
             .setSmallIcon(R.drawable.ic_diplay_notification)
-            .setContentTitle("DiPlay")
+            .setContentTitle("LingPlay")
             .setContentText("CarPlay connection running")
             .setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Disconnect", stop).build()).build()
@@ -52,11 +53,13 @@ class DiPlaySessionService : Service() {
             }
             startForeground(1, notification, types)
         } else startForeground(1, notification)
-        return START_NOT_STICKY
+        // Sticky so OEM background killers that briefly drop the service do not end CarPlay.
+        return START_STICKY
     }
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // BYD's recents force-stops the package ~10 ms after removing the task: end guidance first.
-        com.shilapi.xcertplay.hud.BydNavigationOutputs.endNow()
+        // Swiping LingPlay from recents: end the session. Merely leaving CarPlay on screen
+        // (Home / another app) must not reach here — the foreground service keeps the link.
+        com.shilapi.xcertplay.orchestration.CarPlayCallTracker.sessionEnded()
         CarPlayBackgroundSession.stop()
         stopSelf()
     }
