@@ -26,7 +26,7 @@
 | `sys.wifiadb.enable` | `true` | 工程模式里的无线 ADB。它不是持久属性，重启后不一定还在 |
 | `persist.sys.wifiadb.enable` | `true` | 只是把上面那个开关的意图记下来。启动脚本读的是 `sys.wifiadb.enable`，不读这一条 |
 
-工程模式若在开机时把 `sys.wifiadb.enable` 写成 `false`，系统会把端口改成 0 并重启 `adbd`，从而盖掉 5557。2026-12-04 重启后，`5557` 没有马上打开；大约一分多钟后连上了，当时 `service.adb.tcp.port=5557`、`persist.adb.tcp.port=5557`、`sys.wifiadb.enable=true`、`sys.usb.state=adb`、`adb_enabled=1`。
+工程模式若在开机时把 `sys.wifiadb.enable` 写成 `false`，系统会把端口改成 0 并重启 `adbd`，从而盖掉 5557。2026-12-04 重启后，`5555` 和 `5557` 都没有自己打开。后来连上，是因为手动打开了工程模式里的 ADB 开关，不是开机设置生效。
 
 ## 已禁用
 
