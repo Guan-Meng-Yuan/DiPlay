@@ -12,8 +12,8 @@ import java.security.KeyPair
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * A shell on the head unit's own adbd ("ADB over network", 127.0.0.1:5555), for the few commands an
- * ordinary app may not run, such as switching the BYD cluster's navigation mode. Speaks the plain
+ * A shell on the head unit's own adbd ("ADB over network", 127.0.0.1:5557). This build is for the
+ * Wuling Starlight (Ling OS, MTK spm8666), whose network ADB listens on 5557. Speaks the plain
  * ADB protocol (AOSP adb/protocol.txt); the TLS variant used by Android 11+ wireless debugging is
  * not supported.
  *
@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LocalAdb(
     private val key: KeyPair,
     private val host: String = "127.0.0.1",
-    private val port: Int = 5555,
+    private val port: Int = DEFAULT_PORT,
 ) : Closeable {
     enum class Access { READY, NOT_APPROVED, UNREACHABLE, UNSUPPORTED }
 
@@ -260,6 +260,7 @@ class LocalAdb(
     }
 
     internal companion object {
+        const val DEFAULT_PORT = 5557
         const val CONNECT_TIMEOUT_MS = 2_000
         const val READ_TIMEOUT_MS = 5_000
         /** How long an asking connect waits for the driver to approve DiPlay on the car's screen. */

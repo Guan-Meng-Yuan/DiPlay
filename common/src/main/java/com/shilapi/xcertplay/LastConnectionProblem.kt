@@ -67,7 +67,7 @@ internal enum class VideoGearProblem {
         fun of(context: Context, adb: LocalAdb.Access?, replied: Boolean): VideoGearProblem = when (adb) {
             LocalAdb.Access.NOT_APPROVED -> NOT_APPROVED
             LocalAdb.Access.UNREACHABLE ->
-                // #1002: the developer-options switch can stay on while nothing listens on 5555.
+                // The developer-options switch can stay on while nothing listens on 5557.
                 if (runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) }
                         .getOrDefault(0) == 1) ADB_NETWORK_NOT_ANSWERING else ADB_OFF
             LocalAdb.Access.UNSUPPORTED -> PAIRING_ONLY

@@ -544,7 +544,7 @@
     <string name="adb_dashboard_does_not_send_map">Painel: %1$s, então o iPhone não envia o mapa.</string>
     <string name="adb_not_approved">O DiPlay ainda não foi aprovado. Toque em Verificar o acesso por ADB e permita o DiPlay na tela do carro.</string>
     <string name="adb_off">O ADB pela rede está desligado. Ligue-o nas opções de desenvolvedor da central.</string>
-    <string name="adb_network_not_answering">A depuração USB está ligada, mas o ADB pela rede não responde. Ligue o ADB pela rede nas opções de desenvolvedor da central. Se já estiver ligado, desligue e ligue de novo. Se não houver essa opção, execute “adb tcpip 5555” em um computador conectado por USB, e de novo após cada reinicialização da central.</string>
+    <string name="adb_network_not_answering">A depuração USB está ligada, mas o ADB pela rede não responde. Ligue o ADB pela rede nas opções de desenvolvedor da central. Se já estiver ligado, desligue e ligue de novo. Se não houver essa opção, execute “adb tcpip 5557” em um computador conectado por USB, e de novo após cada reinicialização da central.</string>
     <string name="adb_pairing_only">Esta central só oferece depuração sem fio com pareamento, que o DiPlay ainda não suporta.</string>
     <string name="navi_mode_off">Desligado</string>
     <string name="navi_mode_turn_on_by_navi">Ativar por navegação</string>
@@ -646,7 +646,7 @@
     <string name="auto_grant_confirm_title">Confirme o ADB na tela</string>
     <string name="auto_grant_confirm_msg">A autorização ADB não foi confirmada. Se o carro mostrar um aviso \"Permitir depuração USB?\", aprove.\n\nMarque \"Sempre permitir\" e toque em OK, depois toque neste botão de novo para concluir a configuração!</string>
     <string name="retry_auto_grant">Repetir concessão automática</string>
-    <string name="manual_grant_reason_adboff">O ADB local (porta 5555) não está ativo nesta central.\nVocê pode ativar a Acessibilidade manualmente nas configurações do sistema ou ativar o ADB pela rede.</string>
+    <string name="manual_grant_reason_adboff">O ADB local (porta 5557) não está ativo nesta central.\nVocê pode ativar a Acessibilidade manualmente nas configurações do sistema ou ativar o ADB pela rede.</string>
     <string name="btn_open_accessibility_setting">Abrir as configurações de Acessibilidade do sistema</string>
     <string name="btn_open_overlay_setting">Abrir as configurações de sobreposição do sistema</string>
     <string name="manual_grant_cmd_hint">Ou execute este comando ADB do seu computador:</string>

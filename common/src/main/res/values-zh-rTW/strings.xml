@@ -502,7 +502,7 @@
     <string name="adb_dashboard_does_not_send_map">儀表板：%1$s，因此 iPhone 不會傳送地圖。</string>
     <string name="adb_not_approved">DiPlay 尚未獲得授權。點一下「檢查 ADB 存取權限」，然後在車機螢幕上允許 DiPlay。</string>
     <string name="adb_off">網路 ADB 已關閉。請在車機的開發人員選項中開啟。</string>
-    <string name="adb_network_not_answering">USB 偵錯已開啟，但網路 ADB 沒有回應。請在車機的開發人員選項中開啟網路 ADB；如果已經開啟，請關閉後再重新開啟。如果沒有這個選項，請用 USB 連接電腦，在電腦上執行「adb tcpip 5555」；車機每次重新啟動後都要重新執行。</string>
+    <string name="adb_network_not_answering">USB 偵錯已開啟，但網路 ADB 沒有回應。請在車機的開發人員選項中開啟網路 ADB；如果已經開啟，請關閉後再重新開啟。如果沒有這個選項，請用 USB 連接電腦，在電腦上執行「adb tcpip 5557」；車機每次重新啟動後都要重新執行。</string>
     <string name="adb_pairing_only">此車機僅提供需要配對的無線除錯，DiPlay 目前不支援。</string>
     <string name="navi_mode_off">關閉</string>
     <string name="navi_mode_turn_on_by_navi">導航時開啟</string>
@@ -804,7 +804,7 @@
     <string name="settings_fps_counter">FPS 計數器</string>
     <string name="settings_fps_counter_description">在 CarPlay 右上角顯示計數器：每秒顯示的幀數（50 以上為綠色，30 以上為黃色，低於 30 為紅色）、每秒從 iPhone 接收的幀數以及解碼時間。畫面靜止時幀數很少，因為 iPhone 不會傳送幀。</string>
     <string name="manual_grant_cmd_hint">或在電腦上執行以下 ADB 指令：</string>
-    <string name="manual_grant_reason_adboff">此車機尚未啟用本機 ADB（連接埠 5555）。\n您可以在系統設定中手動啟用無障礙服務，或啟用網路 ADB。</string>
+    <string name="manual_grant_reason_adboff">此車機尚未啟用本機 ADB（連接埠 5557）。\n您可以在系統設定中手動啟用無障礙服務，或啟用網路 ADB。</string>
     <string name="retry_auto_grant">重試自動授權</string>
     <string name="side_panel">CarPlay 旁的側邊面板（實驗性）</string>
     <string name="side_panel_description">CarPlay 可移至螢幕的三分之二，其餘位置顯示 DiPlay 面板：橫向螢幕時位於乘客側，直向螢幕時位於底部（顯示時鐘，以及可讀取時的電量）。可在連線期間的選單中顯示或隱藏。下次連線時生效。</string>

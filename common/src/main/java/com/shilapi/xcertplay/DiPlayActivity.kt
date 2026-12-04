@@ -5599,7 +5599,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun adbOffText(): Int {
-        // #1002: on DiLink UI7.0 the developer-options switch can stay on while nothing listens on 5555.
+        // Starlight build: network ADB is port 5557. The switch can stay on while nothing listens.
         val adbEnabled = Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
         return if (adbEnabled) R.string.adb_network_not_answering else R.string.adb_off
     }

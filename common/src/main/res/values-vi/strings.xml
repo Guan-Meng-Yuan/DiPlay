@@ -544,7 +544,7 @@
     <string name="adb_dashboard_does_not_send_map">Cụm đồng hồ: %1$s, nên iPhone không gửi bản đồ.</string>
     <string name="adb_not_approved">DiPlay chưa được chấp thuận. Nhấn Kiểm tra quyền truy cập ADB, rồi cho phép DiPlay trên màn hình xe.</string>
     <string name="adb_off">ADB qua mạng đang tắt. Hãy bật nó trong tùy chọn nhà phát triển của hệ thống giải trí.</string>
-    <string name="adb_network_not_answering">Gỡ lỗi USB đang bật, nhưng ADB qua mạng không phản hồi. Hãy bật ADB qua mạng trong tùy chọn nhà phát triển của hệ thống giải trí. Nếu đã bật, hãy tắt rồi bật lại. Nếu không có tùy chọn này, hãy chạy “adb tcpip 5555” từ máy tính kết nối qua USB và chạy lại sau mỗi lần hệ thống giải trí khởi động lại.</string>
+    <string name="adb_network_not_answering">Gỡ lỗi USB đang bật, nhưng ADB qua mạng không phản hồi. Hãy bật ADB qua mạng trong tùy chọn nhà phát triển của hệ thống giải trí. Nếu đã bật, hãy tắt rồi bật lại. Nếu không có tùy chọn này, hãy chạy “adb tcpip 5557” từ máy tính kết nối qua USB và chạy lại sau mỗi lần hệ thống giải trí khởi động lại.</string>
     <string name="adb_pairing_only">Hệ thống giải trí này chỉ có gỡ lỗi không dây với ghép nối, mà DiPlay chưa hỗ trợ.</string>
     <string name="navi_mode_off">Tắt</string>
     <string name="navi_mode_turn_on_by_navi">Bật theo dẫn đường</string>
@@ -649,7 +649,7 @@
     <string name="auto_grant_confirm_title">Vui lòng xác nhận ADB trên màn hình</string>
     <string name="auto_grant_confirm_msg">Quyền ADB chưa được xác nhận. Nếu xe hiện lời nhắc “Cho phép gỡ lỗi USB?”, hãy chấp thuận.\n\nVui lòng đánh dấu “Luôn cho phép” và nhấn OK, rồi nhấn lại nút này để hoàn tất thiết lập!</string>
     <string name="retry_auto_grant">Thử lại tự động cấp quyền</string>
-    <string name="manual_grant_reason_adboff">ADB cục bộ (cổng 5555) không hoạt động trên hệ thống giải trí này.\nBạn có thể bật Hỗ trợ tiếp cận thủ công trong cài đặt hệ thống, hoặc bật ADB qua mạng.</string>
+    <string name="manual_grant_reason_adboff">ADB cục bộ (cổng 5557) không hoạt động trên hệ thống giải trí này.\nBạn có thể bật Hỗ trợ tiếp cận thủ công trong cài đặt hệ thống, hoặc bật ADB qua mạng.</string>
     <string name="btn_open_accessibility_setting">Mở cài đặt Hỗ trợ tiếp cận của hệ thống</string>
     <string name="btn_open_overlay_setting">Mở cài đặt lớp phủ của hệ thống</string>
     <string name="manual_grant_cmd_hint">Hoặc chạy lệnh ADB này từ máy tính của bạn:</string>

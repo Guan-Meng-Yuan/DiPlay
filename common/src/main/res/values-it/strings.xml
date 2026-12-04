@@ -535,7 +535,7 @@
     <string name="adb_dashboard_does_not_send_map">Cruscotto: %1$s, quindi l’iPhone non invia la mappa.</string>
     <string name="adb_not_approved">DiPlay non è ancora approvato. Tocca Verifica l’accesso ADB, poi consenti DiPlay sullo schermo dell’auto.</string>
     <string name="adb_off">ADB via rete è disattivato. Attivalo nelle opzioni sviluppatore della head unit.</string>
-    <string name="adb_network_not_answering">Il debug USB è attivo, ma ADB via rete non risponde. Attiva ADB via rete nelle opzioni sviluppatore della head unit. Se è già attivo, disattivalo e riattivalo. Se questa opzione non c’è, esegui “adb tcpip 5555” da un computer collegato via USB, e di nuovo dopo ogni riavvio della head unit.</string>
+    <string name="adb_network_not_answering">Il debug USB è attivo, ma ADB via rete non risponde. Attiva ADB via rete nelle opzioni sviluppatore della head unit. Se è già attivo, disattivalo e riattivalo. Se questa opzione non c’è, esegui “adb tcpip 5557” da un computer collegato via USB, e di nuovo dopo ogni riavvio della head unit.</string>
     <string name="adb_pairing_only">Questa head unit offre solo il debug wireless con associazione, che DiPlay non supporta ancora.</string>
     <string name="navi_mode_off">Disattivata</string>
     <string name="navi_mode_turn_on_by_navi">Attiva con navi</string>
@@ -640,7 +640,7 @@
     <string name="auto_grant_confirm_title">Conferma ADB sullo schermo</string>
     <string name="auto_grant_confirm_msg">L’autorizzazione ADB non è stata confermata. Se l’auto mostra la richiesta “Consentire il debug USB?”, approvala.\n\nSeleziona “Consenti sempre” e tocca OK, poi tocca di nuovo questo pulsante per completare la configurazione!</string>
     <string name="retry_auto_grant">Riprova la concessione automatica</string>
-    <string name="manual_grant_reason_adboff">ADB locale (porta 5555) non è attivo su questa head unit.\nPuoi attivare l’Accessibilità manualmente nelle impostazioni di sistema, oppure attivare ADB via rete.</string>
+    <string name="manual_grant_reason_adboff">ADB locale (porta 5557) non è attivo su questa head unit.\nPuoi attivare l’Accessibilità manualmente nelle impostazioni di sistema, oppure attivare ADB via rete.</string>
     <string name="btn_open_accessibility_setting">Apri impostazioni di accessibilità del sistema</string>
     <string name="btn_open_overlay_setting">Apri impostazioni di sovrapposizione del sistema</string>
     <string name="manual_grant_cmd_hint">Oppure esegui questo comando ADB dal computer:</string>
