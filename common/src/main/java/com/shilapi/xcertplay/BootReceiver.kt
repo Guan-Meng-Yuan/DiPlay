@@ -12,6 +12,16 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         // Starts the watcher for other apps' calls when that setting is on, even without opening DiPlay.
         PhoneAudioRoute.attach(context)
+        if (HeadUnitAdbOnBoot.enabled(context)) {
+            val pending = goAsync()
+            Thread({
+                try {
+                    HeadUnitAdbOnBoot.keepTrying(context.applicationContext)
+                } finally {
+                    pending.finish()
+                }
+            }, "diplay-adb-boot").start()
+        }
         val launchEnabled = AirPlayPersistence.loadAutoStartOnBoot(context)
         StartupDiagnosticSnapshot.received(context, launchEnabled)
         if (!launchEnabled) return

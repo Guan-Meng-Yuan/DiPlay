@@ -1114,4 +1114,7 @@
     <string name="settings_wifi_direct_unavailable">Not available</string>
     <string name="settings_wifi_direct_unsupported_help">Choose Built-in car hotspot or Existing Wi-Fi / Same LAN in Connection setup, then retry.</string>
     <string name="wired_teardown_pending">USB cleanup is still running. Unplug the iPhone, wait, then tap %1$s.</string>
+
+    <string name="settings_open_adb_on_boot">Open ADB when the car starts (experimental)</string>
+    <string name="settings_open_adb_on_boot_description">Keeps USB debugging and network ADB on port 5557 after the car starts. DiPlay must already be allowed to use this head unit\'s ADB. Turning this off does not close ADB. Engineering mode can still turn network ADB off.</string>
 </resources>

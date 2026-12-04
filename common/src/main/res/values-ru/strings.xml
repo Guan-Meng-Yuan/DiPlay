@@ -1011,4 +1011,7 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">В разделе «Настройка подключения» выберите «Встроенная точка доступа автомобиля» или «Существующая Wi-Fi / Одна LAN» и повторите попытку.</string>
     <string name="wired_teardown_pending">Завершение работы USB ещё выполняется. Отключите iPhone, подождите и нажмите «%1$s».</string>
+
+    <string name="settings_open_adb_on_boot">Открывать ADB при запуске автомобиля (экспериментально)</string>
+    <string name="settings_open_adb_on_boot_description">Оставляет отладку по USB и сетевой ADB на порту 5557 после запуска. DiPlay уже должен быть допущен к ADB этой системы. Выключение не закрывает уже открытый ADB. Инженерный режим всё ещё может выключить сетевой ADB.</string>
 </resources>

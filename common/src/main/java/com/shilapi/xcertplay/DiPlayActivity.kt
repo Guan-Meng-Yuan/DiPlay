@@ -1864,6 +1864,28 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 permissions = { listOf(CarHotspotSetup.Permission.BOOT_LAUNCH) }) {
                 AirPlayPersistence.saveAutoStartOnBoot(this, it)
             }
+            toggle(
+                card,
+                getString(R.string.settings_open_adb_on_boot),
+                getString(R.string.settings_open_adb_on_boot_description),
+                HeadUnitAdbOnBoot.enabled(this),
+            ) { enabled ->
+                if (!enabled) {
+                    HeadUnitAdbOnBoot.save(this, false)
+                    return@toggle
+                }
+                HeadUnitAdbOnBoot.save(this, true)
+                val app = applicationContext
+                Thread({
+                    val opened = HeadUnitAdbOnBoot.apply(app) == com.shilapi.xcertplay.adb.LocalAdb.Access.READY
+                    if (!opened) HeadUnitAdbOnBoot.save(app, false)
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        toast(getString(if (opened) R.string.adb_access_ready else adbOffText()))
+                        render()
+                    }
+                }, "diplay-adb-on-boot").start()
+            }
             val autoConfirmActive = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
             toggle(
                 card,

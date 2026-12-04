@@ -1011,4 +1011,7 @@
     <string name="settings_wifi_direct_unavailable">No disponible</string>
     <string name="settings_wifi_direct_unsupported_help">En «Configuración de conexión», elige «Punto de acceso integrado del coche» o «Wi-Fi existente / Misma LAN» y reintenta.</string>
     <string name="wired_teardown_pending">La limpieza USB sigue en curso. Desconecta el iPhone, espera y pulsa «%1$s».</string>
+
+    <string name="settings_open_adb_on_boot">Abrir ADB al arrancar el coche (experimental)</string>
+    <string name="settings_open_adb_on_boot_description">Mantiene la depuración USB y ADB por red en el puerto 5557 después del arranque. DiPlay ya debe tener permiso para usar el ADB de esta unidad. Apagar esto no cierra el ADB abierto. El modo de ingeniería aún puede apagar el ADB de red.</string>
 </resources>

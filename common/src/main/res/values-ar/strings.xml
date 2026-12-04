@@ -1060,4 +1060,7 @@
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>
     <string name="wired_teardown_pending">لا يزال تنظيف USB جارياً. افصل iPhone وانتظر، ثم اضغط على «%1$s».</string>
+
+    <string name="settings_open_adb_on_boot">فتح ADB عند تشغيل السيارة (تجريبي)</string>
+    <string name="settings_open_adb_on_boot_description">يبقي تصحيح USB وADB عبر الشبكة على المنفذ 5557 بعد التشغيل. يجب أن يكون DiPlay مسموحًا له باستخدام ADB في هذه الوحدة. إيقاف هذا لا يغلق ADB المفتوح. قد يوقف وضع الهندسة ADB عبر الشبكة.</string>
 </resources>

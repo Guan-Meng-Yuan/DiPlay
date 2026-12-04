@@ -1071,4 +1071,7 @@
     <string name="settings_wifi_direct_unavailable">無法使用</string>
     <string name="settings_wifi_direct_unsupported_help">請在「連線設定」選擇「車載熱點」或「現有 Wi-Fi / 同一區域網路」，再重試。</string>
     <string name="wired_teardown_pending">USB 清理仍在進行中。請拔除 iPhone，稍候，然後點按「%1$s」。</string>
+
+    <string name="settings_open_adb_on_boot">開機開啟 ADB（實驗性）</string>
+    <string name="settings_open_adb_on_boot_description">開機後保持 USB 偵錯和 5557 連接埠的網路 ADB。DiPlay 必須已經被這台車機的 ADB 允許。關閉這個開關不會關閉已經開啟的 ADB。工程模式仍可能關閉網路 ADB。</string>
 </resources>

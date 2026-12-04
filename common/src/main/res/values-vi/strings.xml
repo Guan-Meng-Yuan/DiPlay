@@ -1114,4 +1114,7 @@
     <string name="settings_wifi_direct_unavailable">Không khả dụng</string>
     <string name="settings_wifi_direct_unsupported_help">Trong «Thiết lập kết nối», chọn «Điểm phát sóng tích hợp của xe» hoặc «Wi-Fi có sẵn / Cùng mạng LAN», rồi thử lại.</string>
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
+
+    <string name="settings_open_adb_on_boot">Bật ADB khi xe khởi động (thử nghiệm)</string>
+    <string name="settings_open_adb_on_boot_description">Giữ gỡ lỗi USB và ADB mạng ở cổng 5557 sau khi khởi động. DiPlay phải đã được phép dùng ADB của hệ thống này. Tắt mục này không đóng ADB đang mở. Chế độ kỹ thuật vẫn có thể tắt ADB mạng.</string>
 </resources>

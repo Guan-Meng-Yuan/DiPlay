@@ -11,6 +11,7 @@
 - `LocalAdb` 默认端口改为 5557，不再尝试 5555。
 - 各语言里原来写着 `adb tcpip 5555` 的提示改成 5557。
 - 调试版 `versionNameSuffix` 为 `-starlight`。
+- 连接设置里增加「开机打开 ADB（实验性）」。打开时，在已经允许 DiPlay 使用本机 ADB 的前提下，写入 USB 调试、OTG 调试开关和 5557 网络 ADB。关掉开关不会关闭已经打开的 ADB。车机开机后，若该开关开着，DiPlay 会再写一次。
 
 ## 已设置的开机 ADB
 
@@ -25,7 +26,7 @@
 | `sys.wifiadb.enable` | `true` | 工程模式里的无线 ADB。它不是持久属性，重启后不一定还在 |
 | `persist.sys.wifiadb.enable` | `true` | 只是把上面那个开关的意图记下来。启动脚本读的是 `sys.wifiadb.enable`，不读这一条 |
 
-工程模式若在开机时把 `sys.wifiadb.enable` 写成 `false`，系统会把端口改成 0 并重启 `adbd`，从而盖掉 5557。这一步还没有用重启验证过。
+工程模式若在开机时把 `sys.wifiadb.enable` 写成 `false`，系统会把端口改成 0 并重启 `adbd`，从而盖掉 5557。2026-12-04 重启后，`5557` 没有马上打开；大约一分多钟后连上了，当时 `service.adb.tcp.port=5557`、`persist.adb.tcp.port=5557`、`sys.wifiadb.enable=true`、`sys.usb.state=adb`、`adb_enabled=1`。
 
 ## 已禁用
 
