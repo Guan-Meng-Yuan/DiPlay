@@ -5,9 +5,10 @@ import com.shilapi.xcertplay.adb.AdbKeys
 import com.shilapi.xcertplay.adb.LocalAdb
 
 /**
- * Keeps USB debugging and network ADB on port 5557 across a head-unit restart.
- * The Desay Ling OS wireless switch is [WIFI_SWITCH]. Setting it restarts adbd, so it is sent
- * only when that switch is off. Turning the DiPlay option off does not close ADB.
+ * Keeps network ADB on port 5557 across a head-unit restart and leaves the USB OTG port in host
+ * mode. On the Starlight that port is the only one: device mode is USB debugging to a computer and
+ * hides a plugged-in iPhone. The Desay wireless switch is [WIFI_SWITCH]. Setting it restarts adbd,
+ * so it is sent only when that switch is off. Turning the DiPlay option off does not close ADB.
  */
 object HeadUnitAdbOnBoot {
     const val PORT = 5557
@@ -29,7 +30,7 @@ object HeadUnitAdbOnBoot {
     internal fun commands(wifiAlreadyEnabled: Boolean): List<String> = buildList {
         add("settings put global adb_enabled 1")
         add("setprop persist.sys.usb.config adb")
-        add("setprop persist.sv.adb_debug 1")
+        add("setprop persist.sv.adb_debug 0")
         add("setprop persist.adb.tcp.port $PORT")
         add("setprop persist.sys.wifiadb.enable true")
         if (!wifiAlreadyEnabled) add(WIFI_SWITCH)
