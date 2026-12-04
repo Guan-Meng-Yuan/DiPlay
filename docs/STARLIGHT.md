@@ -13,6 +13,30 @@
 - 调试版 `versionNameSuffix` 为 `-starlight`。
 - 连接设置里有「打开工程模式」，打开 `com.desaysv.sgmwengmode.MainActivity`。无线 ADB 仍要在那个界面里手动打开。
 
+## 车机实测配置（已生效）
+
+### 1. 有线稳定：USB 充电电流改为低（500 mA）
+
+默认高电流下，连接 CarPlay 出画面约 10 秒后车机 `xhci-mtk` 会报传输错误并断开 iPhone。在 `xcertplay_airplay.xml` 中将 `usb_charging_current` 设为 `low`（500 mA）后连接稳定不断线。
+
+### 2. 重启免 ADB 授权：`usb_device_manager.xml`
+
+星光删掉了系统的 `UsbPermissionActivity`，重启后无线 ADB 5557 也会关闭。通过 root ADB 调用车机自身的 `IUsbManager.setDevicePackage(device, "com.shihab.diplay.hudtest", 0)`，系统会在 `/data/system/users/0/usb_device_manager.xml` 写入永久绑定（注意：iPhone 上报的 USB 序列号为 40 字节，尾部含 16 个 `\0`，由系统序列化为 `&#0;`）。重启后无需打开无线 ADB，拔插 iPhone 即可自动授权并进入 CarPlay。
+
+如需增加其他 iPhone，插上新手机后临时打开一次无线 ADB，再次调用 `setDevicePackage` 追加即可。
+
+### 3. 车机声道映射（媒体 / 导航 / 通话）
+
+实测这台星光车机的系统音频流编号如下：
+
+| 音频用途 | 车机流编号 | 系统名称 | 输出设备 | DiPlay 设置 |
+| --- | --- | --- | --- | --- |
+| 通话 | `0` | `STREAM_VOICE_CALL` | 通话声道 | `call_media_output=false`（默认走 `USAGE_VOICE_COMMUNICATION`） |
+| 音乐 / 媒体 | `3` | `STREAM_MUSIC` | `Speaker`（主输出） | `media_audio_channel=3` |
+| 导航播报 | `11` | `STREAM_NAVIGATION` | `Speaker 2`（`navi_tts_out` 独立导航输出） | `navigation_audio_channel=11` |
+
+（备选导航流：`16` 为 `STREAM_EXT_NAVIGATION`，同样走 `navi_tts_out`。）
+
 ## 已设置的开机 ADB
 
 2026-12-04 在车机上写入，当时没有重启验证。这台车只有 USB ADB 和网络 ADB 两种。`svmtknetlogadb` 不是第三种 ADB，它只在开机后给联发科日志发广播，没有打开。
