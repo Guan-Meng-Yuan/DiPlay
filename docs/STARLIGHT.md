@@ -2,9 +2,30 @@
 
 这台车是上汽通用五菱星光，车机为 Ling OS，型号 `spm8666p2_64_car`，Android 9，固件 `V4.1.36`。无线 ADB 只使用 **5557**。本机构建的 DiPlay 连接 `127.0.0.1:5557`，不再连接 5555。电脑访问车机时用过的地址是 `172.20.10.3:5557`，该地址不写进应用。
 
-工程模式是 `com.desaysv.sgmwengmode`。这台车只能从工程模式打开无线 ADB，重启后无线 ADB 会关闭。不要禁用工程模式、联发科工程模式、车辆设置、安卓设置、桌面、空调、倒车影像，以及蓝牙协议。
+工程模式是 `com.desaysv.sgmwengmode`。不要禁用工程模式、联发科工程模式、车辆设置、安卓设置、桌面、空调、倒车影像，以及蓝牙协议。
 
 调试版版本名后缀是 `-starlight`。
+
+## 代码改动
+
+- `LocalAdb` 默认端口改为 5557，不再尝试 5555。
+- 各语言里原来写着 `adb tcpip 5555` 的提示改成 5557。
+- 调试版 `versionNameSuffix` 为 `-starlight`。
+
+## 已设置的开机 ADB
+
+2026-12-04 在车机上写入，当时没有重启验证。这台车只有 USB ADB 和网络 ADB 两种。`svmtknetlogadb` 不是第三种 ADB，它只在开机后给联发科日志发广播，没有打开。
+
+| 项 | 值 | 作用 |
+| --- | --- | --- |
+| `persist.sys.usb.config` | `adb` | USB 数据线 ADB，当时 `sys.usb.state` 也是 `adb` |
+| `persist.sv.adb_debug` | `1` | 车机 OTG 调试开关，打开后 USB 口才进入 ADB |
+| `persist.adb.tcp.port` | `5557` | `adbd` 会读这个持久端口，开机后监听 5557 |
+| `settings global adb_enabled` | `1` | 开发者选项里的 USB 调试总开关 |
+| `sys.wifiadb.enable` | `true` | 工程模式里的无线 ADB。它不是持久属性，重启后不一定还在 |
+| `persist.sys.wifiadb.enable` | `true` | 只是把上面那个开关的意图记下来。启动脚本读的是 `sys.wifiadb.enable`，不读这一条 |
+
+工程模式若在开机时把 `sys.wifiadb.enable` 写成 `false`，系统会把端口改成 0 并重启 `adbd`，从而盖掉 5557。这一步还没有用重启验证过。
 
 ## 已禁用
 
