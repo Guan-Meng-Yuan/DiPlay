@@ -1117,4 +1117,8 @@
 
     <string name="settings_open_adb_on_boot">Bật ADB khi xe khởi động (thử nghiệm)</string>
     <string name="settings_open_adb_on_boot_description">Giữ gỡ lỗi USB và ADB mạng ở cổng 5557 sau khi khởi động. DiPlay phải đã được phép dùng ADB của hệ thống này. Tắt mục này không đóng ADB đang mở. Chế độ kỹ thuật vẫn có thể tắt ADB mạng.</string>
+
+    <string name="settings_open_engineering_mode">Mở chế độ kỹ thuật</string>
+    <string name="settings_open_engineering_mode_description">Mở chế độ kỹ thuật của hệ thống này, nơi bật ADB không dây.</string>
+    <string name="settings_open_engineering_mode_missing">Hệ thống này không có chế độ kỹ thuật.</string>
 </resources>

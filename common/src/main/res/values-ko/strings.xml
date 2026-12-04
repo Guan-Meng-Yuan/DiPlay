@@ -1110,4 +1110,8 @@
 
     <string name="settings_open_adb_on_boot">시동 시 ADB 열기 (실험 기능)</string>
     <string name="settings_open_adb_on_boot_description">시동 후에도 USB 디버깅과 포트 5557 네트워크 ADB를 유지합니다. DiPlay가 이 헤드 유닛의 ADB를 이미 허용받아야 합니다. 이 스위치를 꺼도 이미 열린 ADB는 닫히지 않습니다. 엔지니어링 모드가 네트워크 ADB를 끌 수 있습니다.</string>
+
+    <string name="settings_open_engineering_mode">엔지니어링 모드 열기</string>
+    <string name="settings_open_engineering_mode_description">이 헤드 유닛의 엔지니어링 모드를 엽니다. 무선 ADB는 거기서 켭니다.</string>
+    <string name="settings_open_engineering_mode_missing">이 헤드 유닛에는 엔지니어링 모드가 없습니다.</string>
 </resources>

@@ -1074,4 +1074,8 @@
 
     <string name="settings_open_adb_on_boot">開機開啟 ADB（實驗性）</string>
     <string name="settings_open_adb_on_boot_description">開機後保持 USB 偵錯和 5557 連接埠的網路 ADB。DiPlay 必須已經被這台車機的 ADB 允許。關閉這個開關不會關閉已經開啟的 ADB。工程模式仍可能關閉網路 ADB。</string>
+
+    <string name="settings_open_engineering_mode">開啟工程模式</string>
+    <string name="settings_open_engineering_mode_description">開啟這台車機的工程模式。無線 ADB 在那裡開啟。</string>
+    <string name="settings_open_engineering_mode_missing">這台車機上沒有工程模式。</string>
 </resources>

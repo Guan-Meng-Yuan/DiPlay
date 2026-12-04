@@ -1104,4 +1104,8 @@
 
     <string name="settings_open_adb_on_boot">Apri ADB all\'avvio dell\'auto (sperimentale)</string>
     <string name="settings_open_adb_on_boot_description">Mantiene il debug USB e l\'ADB di rete sulla porta 5557 dopo l\'avvio. DiPlay deve già essere autorizzato a usare l\'ADB di questa unità. Disattivarlo non chiude un ADB già aperto. La modalità di ingegneria può ancora spegnere l\'ADB di rete.</string>
+
+    <string name="settings_open_engineering_mode">Apri modalità di ingegneria</string>
+    <string name="settings_open_engineering_mode_description">Apre la modalità di ingegneria di questa unità, dove si attiva l\'ADB wireless.</string>
+    <string name="settings_open_engineering_mode_missing">Questa unità non ha la modalità di ingegneria.</string>
 </resources>

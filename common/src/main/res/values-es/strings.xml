@@ -1014,4 +1014,8 @@
 
     <string name="settings_open_adb_on_boot">Abrir ADB al arrancar el coche (experimental)</string>
     <string name="settings_open_adb_on_boot_description">Mantiene la depuración USB y ADB por red en el puerto 5557 después del arranque. DiPlay ya debe tener permiso para usar el ADB de esta unidad. Apagar esto no cierra el ADB abierto. El modo de ingeniería aún puede apagar el ADB de red.</string>
+
+    <string name="settings_open_engineering_mode">Abrir modo de ingeniería</string>
+    <string name="settings_open_engineering_mode_description">Abre el modo de ingeniería de esta unidad, donde se activa el ADB inalámbrico.</string>
+    <string name="settings_open_engineering_mode_missing">Esta unidad no tiene modo de ingeniería.</string>
 </resources>

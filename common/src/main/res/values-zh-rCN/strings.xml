@@ -1074,4 +1074,8 @@
 
     <string name="settings_open_adb_on_boot">开机打开 ADB（实验性）</string>
     <string name="settings_open_adb_on_boot_description">开机后保持 5557 端口的网络 ADB，并把 USB 口留在主机模式给 iPhone。USB 调试和 iPhone 共用这一个口，所以不保持 USB 调试。DiPlay 必须已经被这台车机的网络 ADB 允许。关掉这个开关不会关闭已经打开的网络 ADB。</string>
+
+    <string name="settings_open_engineering_mode">打开工程模式</string>
+    <string name="settings_open_engineering_mode_description">打开这台车机的工程模式。无线 ADB 在那里打开。</string>
+    <string name="settings_open_engineering_mode_missing">这台车机上没有工程模式。</string>
 </resources>

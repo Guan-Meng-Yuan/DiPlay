@@ -1026,4 +1026,8 @@
 
     <string name="settings_open_adb_on_boot">Відкривати ADB під час запуску авто (експериментально)</string>
     <string name="settings_open_adb_on_boot_description">Після запуску залишає налагодження USB і мережевий ADB на порту 5557. DiPlay уже має бути дозволений для ADB цієї системи. Вимкнення не закриває вже відкритий ADB. Інженерний режим усе ще може вимкнути мережевий ADB.</string>
+
+    <string name="settings_open_engineering_mode">Відкрити інженерний режим</string>
+    <string name="settings_open_engineering_mode_description">Відкриває інженерний режим цієї системи. Бездротовий ADB вмикається там.</string>
+    <string name="settings_open_engineering_mode_missing">У цій системі немає інженерного режиму.</string>
 </resources>

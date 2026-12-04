@@ -1102,4 +1102,8 @@
 
     <string name="settings_open_adb_on_boot">Araç açılınca ADB\'yi aç (deneysel)</string>
     <string name="settings_open_adb_on_boot_description">Açılıştan sonra USB hata ayıklamayı ve 5557 bağlantı noktasındaki ağ ADB\'sini açık tutar. DiPlay\'in bu ünitenin ADB\'sini kullanmasına zaten izin verilmiş olmalıdır. Bunu kapatmak açık olan ADB\'yi kapatmaz. Mühendislik modu ağ ADB\'sini yine kapatabilir.</string>
+
+    <string name="settings_open_engineering_mode">Mühendislik modunu aç</string>
+    <string name="settings_open_engineering_mode_description">Kablosuz ADB\'nin açıldığı mühendislik modunu açar.</string>
+    <string name="settings_open_engineering_mode_missing">Bu ana ünitede mühendislik modu yok.</string>
 </resources>

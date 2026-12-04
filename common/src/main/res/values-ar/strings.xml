@@ -1063,4 +1063,8 @@
 
     <string name="settings_open_adb_on_boot">فتح ADB عند تشغيل السيارة (تجريبي)</string>
     <string name="settings_open_adb_on_boot_description">يبقي تصحيح USB وADB عبر الشبكة على المنفذ 5557 بعد التشغيل. يجب أن يكون DiPlay مسموحًا له باستخدام ADB في هذه الوحدة. إيقاف هذا لا يغلق ADB المفتوح. قد يوقف وضع الهندسة ADB عبر الشبكة.</string>
+
+    <string name="settings_open_engineering_mode">فتح وضع الهندسة</string>
+    <string name="settings_open_engineering_mode_description">يفتح وضع الهندسة في هذه الوحدة، حيث يُشغَّل ADB اللاسلكي.</string>
+    <string name="settings_open_engineering_mode_missing">وضع الهندسة غير موجود على هذه الوحدة.</string>
 </resources>

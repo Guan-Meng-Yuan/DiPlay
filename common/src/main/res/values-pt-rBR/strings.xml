@@ -1114,4 +1114,8 @@
 
     <string name="settings_open_adb_on_boot">Abrir ADB ao ligar o carro (experimental)</string>
     <string name="settings_open_adb_on_boot_description">Mantém a depuração USB e o ADB de rede na porta 5557 depois da partida. O DiPlay já precisa ter permissão para usar o ADB desta central. Desligar isto não fecha um ADB já aberto. O modo de engenharia ainda pode desligar o ADB de rede.</string>
+
+    <string name="settings_open_engineering_mode">Abrir modo de engenharia</string>
+    <string name="settings_open_engineering_mode_description">Abre o modo de engenharia desta central, onde o ADB sem fio é ligado.</string>
+    <string name="settings_open_engineering_mode_missing">Esta central não tem modo de engenharia.</string>
 </resources>

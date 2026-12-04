@@ -1117,4 +1117,8 @@
 
     <string name="settings_open_adb_on_boot">Open ADB when the car starts (experimental)</string>
     <string name="settings_open_adb_on_boot_description">Keeps network ADB on port 5557 after the car starts and leaves the USB port in host mode for the iPhone. USB debugging uses that same port, so it is not kept. DiPlay must already be allowed to use this head unit\'s network ADB. Turning this off does not close network ADB.</string>
+
+    <string name="settings_open_engineering_mode">Open engineering mode</string>
+    <string name="settings_open_engineering_mode_description">Opens this head unit\'s engineering mode, where wireless ADB is turned on.</string>
+    <string name="settings_open_engineering_mode_missing">Engineering mode is not on this head unit.</string>
 </resources>

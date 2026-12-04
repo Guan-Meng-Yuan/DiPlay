@@ -11,7 +11,7 @@
 - `LocalAdb` 默认端口改为 5557，不再尝试 5555。
 - 各语言里原来写着 `adb tcpip 5555` 的提示改成 5557。
 - 调试版 `versionNameSuffix` 为 `-starlight`。
-- 连接设置里增加「开机打开 ADB（实验性）」。打开时，在已经允许 DiPlay 使用本机 ADB 的前提下，写入 USB 调试、OTG 调试开关和 5557 网络 ADB。关掉开关不会关闭已经打开的 ADB。车机开机后，若该开关开着，DiPlay 会再写一次。
+- 连接设置里有「打开工程模式」，打开 `com.desaysv.sgmwengmode.MainActivity`。无线 ADB 仍要在那个界面里手动打开。
 
 ## 已设置的开机 ADB
 

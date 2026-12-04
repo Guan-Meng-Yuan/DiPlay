@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -1886,6 +1887,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     }
                 }, "diplay-adb-on-boot").start()
             }
+            card.addView(button(getString(R.string.settings_open_engineering_mode), false) {
+                openEngineeringMode()
+            }, settingsButtonLayout())
+            card.addView(label(getString(R.string.settings_open_engineering_mode_description), 14, MUTED).apply {
+                setPadding(0, dp(4), 0, dp(8))
+            })
             val autoConfirmActive = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
             toggle(
                 card,
@@ -3462,6 +3469,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
         }
         openSystem(wifi)
+    }
+
+    private fun openEngineeringMode() {
+        val pkg = "com.desaysv.sgmwengmode"
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+            ?: Intent(Intent.ACTION_MAIN).setClassName(pkg, "$pkg.MainActivity")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            toast(getString(R.string.settings_open_engineering_mode_missing))
+        }
     }
 
     private fun openSetupGuide(fromSettings: Boolean) {

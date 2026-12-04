@@ -1111,4 +1111,8 @@
 
     <string name="settings_open_adb_on_boot">Ouvrir ADB au démarrage de la voiture (expérimental)</string>
     <string name="settings_open_adb_on_boot_description">Garde le débogage USB et l’ADB réseau sur le port 5557 après le démarrage. DiPlay doit déjà être autorisé à utiliser l’ADB de cet autoradio. Désactiver ceci ne ferme pas un ADB déjà ouvert. Le mode ingénierie peut encore couper l’ADB réseau.</string>
+
+    <string name="settings_open_engineering_mode">Ouvrir le mode ingénierie</string>
+    <string name="settings_open_engineering_mode_description">Ouvre le mode ingénierie de cet autoradio, où l’ADB sans fil s’active.</string>
+    <string name="settings_open_engineering_mode_missing">Cet autoradio n’a pas de mode ingénierie.</string>
 </resources>
